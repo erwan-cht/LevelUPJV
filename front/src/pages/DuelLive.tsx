@@ -202,7 +202,7 @@ export default function DuelLive() {
 
       {state.status === 'DECLINED' && (
         <div className="rounded-lg bg-panel p-4 text-sm">
-          Ce duel a été refusé ou annulé. <button onClick={() => navigate('/duels')} className="font-semibold text-brand hover:underline">Retour aux duels</button>
+          Ce duel a été refusé ou annulé. <button onClick={() => navigate('/duels')} className="font-medium text-brand-ink hover:underline">Retour aux duels</button>
         </div>
       )}
 

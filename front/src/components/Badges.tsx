@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import BadgeIcon from './BadgeIcon';
 import type { Badge } from '../types';
-import { Card, CardTitle, ProgressBar } from './ui';
+import { Card, CardTitle, ProgressBar, linkInk } from './ui';
 
 const variantClass: Record<Badge['variant'], string> = {
   navy: 'bg-navy',
@@ -20,7 +20,7 @@ export default function Badges({
     <Card>
       <div className="mb-4 flex items-center justify-between">
         <CardTitle>Badges</CardTitle>
-        <Link to="/succes" className="text-xs font-semibold text-brand hover:underline">
+        <Link to="/succes" className={`text-xs ${linkInk}`}>
           Tous les badges
         </Link>
       </div>
@@ -35,13 +35,13 @@ export default function Badges({
       </ul>
 
       {next && (
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-white px-3 py-2 text-xs sm:flex-nowrap">
-        <span className="shrink-0 font-semibold">Prochain badge</span>
-        <ProgressBar value={next.progress} max={next.total} color="bg-brand" />
-        <span className="shrink-0 text-muted">
-          {next.name} · {next.progress} / {next.total} {next.unit}
-        </span>
-      </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-white px-3 py-2 text-xs sm:flex-nowrap">
+          <span className="shrink-0 font-medium">Prochain badge</span>
+          <ProgressBar value={next.progress} max={next.total} color="bg-navy" />
+          <span className="shrink-0 text-muted">
+            {next.name} · <span className="font-mono tabular-nums">{next.progress} / {next.total}</span> {next.unit}
+          </span>
+        </div>
       )}
     </Card>
   );

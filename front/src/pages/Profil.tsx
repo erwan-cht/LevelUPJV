@@ -174,7 +174,7 @@ function ProfilContent({ data }: { data: ProfileData }) {
         <Card>
           <div className="flex items-center justify-between">
             <CardTitle>Mes badges</CardTitle>
-            <Link to="/succes" className="text-xs font-semibold text-brand hover:underline">Voir tous les succès →</Link>
+            <Link to="/succes" className="text-xs font-medium text-brand-ink hover:underline">Voir tous les succès →</Link>
           </div>
           <ul className="mt-4 grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">
             {data.badges.map((b) => (

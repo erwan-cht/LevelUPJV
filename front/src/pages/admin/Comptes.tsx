@@ -403,7 +403,7 @@ function PendingCard({ accounts, onValidate }: { accounts: Account[]; onValidate
             ))}
           </ul>
           {pending.length > 1 && (
-            <button onClick={() => onValidate(pending.map((a) => a.id))} className="m-3 mt-0 text-xs font-semibold text-brand hover:underline">
+            <button onClick={() => onValidate(pending.map((a) => a.id))} className="m-3 mt-0 text-xs font-medium text-brand-ink hover:underline">
               Tout valider →
             </button>
           )}

@@ -364,7 +364,7 @@ export default function SqlVisualizer({
                     setPlaying(false);
                     setIndex(tutor.stepIndex);
                   }}
-                  className="mt-1 text-xs font-semibold text-brand hover:underline"
+                  className="mt-1 text-xs font-medium text-brand-ink hover:underline"
                 >
                   Aller à cette étape →
                 </button>

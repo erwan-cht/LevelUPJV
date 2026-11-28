@@ -58,7 +58,7 @@ export default function ArenaLauncher() {
                   <span className="mr-2 rounded bg-brand px-2 py-0.5 font-bold tracking-widest text-white">{s.code}</span>
                   {s.participants} joueur(s) · {s.challenges} défi(s)
                 </span>
-                <Link to={`/enseignant/arene/${s.code}`} className="font-semibold text-brand hover:underline">
+                <Link to={`/enseignant/arene/${s.code}`} className="font-medium text-brand-ink hover:underline">
                   Reprendre l’écran
                 </Link>
               </li>

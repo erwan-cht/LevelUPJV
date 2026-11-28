@@ -81,7 +81,7 @@ export function ExamenCode() {
   };
 
   return (
-    <Frame right={<button onClick={() => navigate('/')} className="text-sm text-muted hover:text-brand">Retour au tableau de bord</button>}>
+    <Frame right={<button onClick={() => navigate('/')} className="text-sm text-muted hover:text-brand-ink">Retour au tableau de bord</button>}>
       <div className="mx-auto mt-10 max-w-md rounded-lg bg-panel p-6">
         <h1 className="text-2xl font-semibold">Rejoindre un examen</h1>
         <p className="mt-1 text-sm text-muted">Saisis le code que ton enseignant t’a donné en cours.</p>

@@ -148,7 +148,7 @@ function DefisContent({ catalog }: { catalog: ApiChallenge[] }) {
         <div className="rounded-lg bg-panel p-8 text-center text-sm text-muted">
           <p>Aucun défi ne correspond à ta recherche.</p>
           {filtersOn && (
-            <button onClick={resetFilters} className="mt-3 font-semibold text-brand hover:underline">
+            <button onClick={resetFilters} className="mt-3 font-medium text-brand-ink hover:underline">
               Effacer les filtres
             </button>
           )}

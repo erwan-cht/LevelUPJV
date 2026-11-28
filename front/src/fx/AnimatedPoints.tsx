@@ -38,9 +38,9 @@ export default function AnimatedPoints({ value }: { value: number }) {
   }, [value]);
 
   return (
-    <span className="relative inline-block tabular-nums">
+    <span className="relative inline-block font-mono tabular-nums">
       {formatNumber(shown)} pts
-      {gain !== null && <span className="fx-float-up pointer-events-none absolute -top-2 right-0 text-xs font-bold text-green-600">+{formatNumber(gain)}</span>}
+      {gain !== null && <span className="fx-float-up pointer-events-none absolute -top-2 right-0 text-xs font-medium text-green-600">+{formatNumber(gain)}</span>}
     </span>
   );
 }

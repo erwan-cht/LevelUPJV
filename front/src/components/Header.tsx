@@ -74,14 +74,14 @@ function NavGroup({ item }: { item: NavItem }) {
         aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
         className={`flex items-center gap-1 whitespace-nowrap border-b-2 px-4 text-sm transition-colors ${
-          active ? 'border-brand font-medium' : 'border-transparent hover:text-brand'
+          active ? 'border-brand font-medium' : 'border-transparent hover:text-brand-ink'
         }`}
       >
         {item.label}
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-slate-200 bg-white p-1 shadow-lg" role="menu">
+        <div className="fx-fade-in absolute left-0 top-full z-30 mt-1 w-64 rounded-xl border border-navy/10 bg-white p-1 shadow-[0_8px_24px_rgba(0,0,0,0.08)]" role="menu">
           {item.children!.map((c) => {
             const Icon = c.icon;
             return (
@@ -89,9 +89,9 @@ function NavGroup({ item }: { item: NavItem }) {
                 key={c.to}
                 to={c.to}
                 role="menuitem"
-                className={({ isActive }) => `flex items-start gap-3 rounded px-3 py-2 hover:bg-slate-50 ${isActive ? 'bg-brand-light' : ''}`}
+                className={({ isActive }) => `flex items-start gap-3 rounded-lg px-3 py-2 transition-colors duration-150 hover:bg-slate-50 ${isActive ? 'bg-brand-light' : ''}`}
               >
-                {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />}
+                {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted" strokeWidth={1.5} />}
                 <span>
                   <span className="block text-sm font-medium">{c.label}</span>
                   {c.hint && <span className="block text-xs text-muted">{c.hint}</span>}
@@ -146,7 +146,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
               end={l.end}
               className={({ isActive }) =>
                 `flex items-center whitespace-nowrap border-b-2 px-4 text-sm transition-colors ${
-                  isActive ? 'border-brand font-medium' : 'border-transparent hover:text-brand'
+                  isActive ? 'border-brand font-medium' : 'border-transparent hover:text-brand-ink'
                 }`
               }
             >
@@ -160,7 +160,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
           <span className="hidden sm:block">
             <SoundToggle />
           </span>
-          <span className="max-w-[6.5rem] truncate whitespace-nowrap rounded-full bg-brand-light px-2.5 py-1 text-sm font-semibold sm:max-w-none sm:px-3">{chip}</span>
+          <span className="max-w-[6.5rem] truncate whitespace-nowrap rounded-full bg-brand-light px-2.5 py-1 text-sm font-medium sm:max-w-none sm:px-3">{chip}</span>
           <button
             className="flex items-center gap-1"
             aria-label="Menu du compte"
@@ -173,18 +173,18 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
             <ChevronDown className="h-4 w-4" />
           </button>
           {menu && (
-            <div className="absolute right-0 top-11 w-48 rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg">
+            <div className="fx-fade-in absolute right-0 top-11 w-48 rounded-xl border border-navy/10 bg-white p-1 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
               {profilePath && (
-                <Link to={profilePath} onClick={() => setMenu(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
+                <Link to={profilePath} onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
                   <User className="h-4 w-4" /> Mon profil
                 </Link>
               )}
               {settingsPath && (
-                <Link to={settingsPath} onClick={() => setMenu(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
+                <Link to={settingsPath} onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
                   <Settings className="h-4 w-4" /> Paramètres
                 </Link>
               )}
-              <button onClick={out} className="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-slate-50">
+              <button onClick={out} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-red-600 hover:bg-slate-50">
                 <LogOut className="h-4 w-4" /> Déconnexion
               </button>
             </div>
@@ -198,7 +198,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
       {open && (
         <nav className="border-t border-slate-200 bg-white px-4 py-2 lg:hidden" aria-label="Navigation mobile">
           {links.flatMap((l) => l.children ? [{ ...l, heading: true }, ...l.children] : [l]).map((l) => 'heading' in l ? (
-            <p key={`titre-${l.label}`} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{l.label}</p>
+            <p key={`titre-${l.label}`} className="px-3 pb-1 pt-4 text-xs font-medium text-muted">{l.label}</p>
           ) : (
             <NavLink
               key={l.to}
@@ -206,7 +206,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
               end={l.end}
               onClick={() => setOpen(false)}
               className={({ isActive }) =>
-                `block rounded px-3 py-2 text-sm ${isActive ? 'bg-brand-light font-medium' : ''}`
+                `block rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-brand-light font-medium' : ''}`
               }
             >
               {l.label}

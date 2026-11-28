@@ -194,7 +194,7 @@ function Form({ options }: { options: Options }) {
             {kind === 'sql' && (
               <Field label="Jeu de données (CREATE TABLE / INSERT)" hint="Le jeu de données est chargé dans une base jetable à chaque exécution. L’étudiant en voit les tables.">
                 <textarea className={`${inputClass} font-mono text-xs`} rows={6} value={setupSql} onChange={(e) => setSetupSql(e.target.value)} placeholder="CREATE TABLE …; INSERT INTO …;" />
-                <button type="button" onClick={() => setSetupSql(EXAMPLE_SETUP)} className="mt-1 text-[11px] font-semibold text-brand hover:underline">Utiliser un exemple (clients et commandes)</button>
+                <button type="button" onClick={() => setSetupSql(EXAMPLE_SETUP)} className="mt-1 text-[11px] font-medium text-brand-ink hover:underline">Utiliser un exemple (clients et commandes)</button>
               </Field>
             )}
             <Field label={kind === 'sql' ? 'Requête de référence' : 'Solution de référence'} hint={kind === 'sql' ? 'Le résultat de cette requête sert de réponse attendue. Elle est testée sur le jeu de données à l’enregistrement.' : undefined}>
