@@ -102,8 +102,8 @@ front/src/
 | `/enseignant` | `teacher/MesPromos.tsx` | Enseignant |
 | `/enseignant/challenges` | `teacher/CreerDefi.tsx` | Enseignant |
 | `/enseignant/examens` · `/enseignant/examens/:code` | `teacher/Examens.tsx` · `teacher/ExamenSuivi.tsx` | Enseignant |
+| `/enseignant/examens/:code/rejeu/:userId` | `teacher/ExamenRejeu.tsx` (rejeu de la copie d'un étudiant) | Enseignant |
 | `/enseignant/arene/generer` · `/enseignant/arene/photo` | `arena/ArenaGenerator.tsx` · `arena/ArenaPhoto.tsx` (arène à partir d'un schéma, envoi de la photo depuis le téléphone) | Enseignant |
-| `/enseignant/arene/duel/:id` | `arena/DuelCast.tsx` (duel projeté et commenté) | Enseignant |
 | `/enseignant/competences` | `teacher/Competences.tsx` | Enseignant |
 | `/enseignant/aide` | `teacher/Aide.tsx` | Enseignant |
 | `/enseignant/parametres` | `Parametres.tsx` | Enseignant |
@@ -277,7 +277,7 @@ Serveur Express (`server.ts`) qui lit et écrit dans PostgreSQL via Prisma. Tout
 
 **Configuration :** variables dans `back/.env` (`DATABASE_URL`, `JWT_SECRET`, `PORT`), voir `.env.example`.
 
-## 6 quater. Contre-exemples, arène générée, duels commentés (07/12/2026)
+## 6 quater. Contre-exemples et arène générée (07/12/2026)
 
 ### Chasseur de contre-exemples (`counterexample.ts`)
 
@@ -291,7 +291,7 @@ Règles d'équité (une base que l'énoncé exclut ne prouve rien) : le schéma 
 
 Effet sur `POST /api/challenges/:id/attempt` : la réponse porte `counterexample` (tables réduites, cellules modifiées, résultat attendu et obtenu, nombre de bases essayées) et `refused`. Réglage par défi, `settings.counterexample` (formulaire « Créer un défi ») : `strict` (par défaut, la réponse est refusée), `warn` (acceptée, contre-exemple montré), `off`. La variable d'environnement `COUNTEREXAMPLE_MODE=warn|off` plafonne ce réglage pour tout le site sans redéployer. `POST …/explain` et `…/tutor` acceptent `counterexample: true` pour rejouer la visualisation, et le tuteur, sur la base réduite.
 
-En duel (`POST /api/duels/:id/submit`), la règle est la même en mode strict : une réponse qui ne passe que par chance est refusée et ne gagne pas le duel. Le joueur reçoit le contre-exemple, sa progression reste en deçà d'une solution complète, le fil du duel le signale et le commentateur l'annonce.
+En duel (`POST /api/duels/:id/submit`), la règle est la même en mode strict : une réponse qui ne passe que par chance est refusée et ne gagne pas le duel. Le joueur reçoit le contre-exemple, sa progression reste en deçà d'une solution complète et le fil du duel le signale.
 
 Limites : la chasse s'applique à la page d'un défi et aux duels (pas à l'arène ni aux examens) ; ne rien trouver n'est pas une preuve ; les jeux de données avec déclencheurs, colonnes calculées ou tables virtuelles ne sont pas chassés.
 
@@ -312,20 +312,20 @@ L'enseignant photographie un schéma (ou le décrit en texte) ; la plateforme en
 
 Il faut une clé d'IA (`GEMINI_API_KEY` ou `ANTHROPIC_API_KEY`) ; sans elle, l'écran le dit. Le palier gratuit de Gemini est irrégulier (modèle « surchargé », réponse lente) : la génération refait deux essais, et `llm.ts` passe à un modèle de remplacement quand le premier répond 503, 429 ou 404, ou tarde trop (`GEMINI_FALLBACK_MODELS`, voir `.env.example`). Essai réel du 07/12/2026 : photo d'un modèle entité-association manuscrit, quatre tables lues sans erreur, séance de cinq défis vérifiés prête en 10 à 15 s quand le fournisseur répond. Le navigateur réduit la photo à 1 800 px avant l'envoi. En production, nginx doit laisser passer ce corps de requête : voir le bloc `location /api/arena/generate` de `deploy/nginx/levelupjv.conf`.
 
-### Duels commentés (`commentary.ts`, routes dans `duels.ts`)
+### Rejeu des copies d'examen (`examReplay.ts`, routes dans `exam.ts`)
 
-Un enseignant projette un duel (`Arène` › « Duels en direct » › « Commenter en direct ») : les deux requêtes s'écrivent à l'écran et un commentaire est dit à voix haute par le navigateur (synthèse vocale, à activer par un clic).
+Pendant un examen surveillé, le navigateur de l'étudiant note chaque modification du texte d'une réponse : l'heure, la portion remplacée, le texte inséré et la manière (frappe, collage, suppression, coupure, annulation). Ces modifications partent par lots toutes les quatre secondes (et à chaque sortie de page) vers la table `ExamKeylog`. Rejouées dans l'ordre, elles redonnent le texte à chaque instant : l'enseignant regarde la réponse s'écrire.
 
-- Le commentaire part de **faits** établis par la plateforme : clause qui apparaît dans un brouillon, verdict d'une exécution ou d'une soumission (avec l'étape où la requête s'écarte de la solution, calculée par `sqlsteps.ts`), temps restant, fin du duel.
-- Le modèle de langage met ces faits en voix (une ou deux phrases, 8 s au plus) ; sans clé, en cas d'erreur ou de réponse douteuse, une phrase toute prête dit le même fait. Il ne reçoit ni la solution ni le texte tapé par les joueurs (seulement la liste des clauses présentes).
-- « Commentaire discret » : l'étape fautive n'est plus dite (les joueurs entendent le commentaire).
-- Les brouillons ne sont envoyés par le navigateur des joueurs que pendant qu'un enseignant regarde (badge « Suivi en direct »), et ne sont gardés qu'en mémoire.
+- **Écran de rejeu** (bouton « Rejeu » du suivi d'examen) : lecture à vitesse réglable, pauses raccourcies, curseur, frise où sont repérés les blocs insérés d'un coup et les sorties de page ; chaque bloc est cliquable.
+- **Ce qui est signalé** : un texte de 30 caractères ou plus arrivé d'un coup (collage, ou insertion arrivée autrement) ; la part du texte venue de collages ; une réponse enregistrée qui ne se retrouve à aucun moment du journal (saisie autrement, ou enregistrement interrompu). Un collage de son propre texte (coupé puis recollé) est reconnu et n'est pas compté.
+- **Ce que ça ne prouve pas** : d'où vient un texte collé. Le rejeu montre un moment à regarder ; la décision reste à l'enseignant.
+- **Information et conservation** : les étudiants sont prévenus à l'entrée de l'examen ; les journaux sont effacés au bout de `KEYLOG_RETENTION_DAYS` jours (90 par défaut), les copies et les notes restent. Au plus 60 000 modifications par étudiant et par examen.
 
 | Méthode et route | Rôle |
 |---|---|
-| `GET /api/duels/live` | Enseignant : duels en cours ou en attente |
-| `GET /api/duels/:id/spectate?discreet=1` | Enseignant : état du duel, brouillons, commentaire ; relue chaque seconde, c'est elle qui fait avancer le commentaire |
-| `POST /api/duels/:id/draft` | Joueur : brouillon en cours (ignoré si personne ne regarde) |
+| `POST /api/exams/:code/keys` | Étudiant : lots de modifications (`batches` : `challengeId`, `batchId`, `events`). Un lot renvoyé après une coupure n'est compté qu'une fois. |
+| `GET /api/exams/:code/keylog` | Enseignant : résumé par étudiant (modifications, blocs insérés, plus gros bloc) pour le tableau de la salle et l'export CSV |
+| `GET /api/exams/:code/seats/:userId/replay` | Enseignant : modifications de chaque réponse, leur analyse, sorties de page |
 
 ## 7. Conventions
 

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Camera, Mic, Play, Swords } from 'lucide-react';
+import { useState } from 'react';
+import { Camera, Play, Swords } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, useApi } from '../api';
 import { Breadcrumb, PageTitle } from '../components/ui';
@@ -24,12 +24,6 @@ export default function ArenaLauncher() {
   const navigate = useNavigate();
   const list = useApi<{ items: Item[] }>('/arena/challenges');
   const open = useApi<{ items: { code: string; status: string; participants: number; challenges: number }[] }>('/arena/mine');
-  const duels = useApi<{ items: { id: number; status: 'ACTIVE' | 'PENDING'; challenger: string; opponent: string; title: string; difficulty: string; remainingSec: number }[] }>('/duels/live');
-  const reloadDuels = duels.reload;
-  useEffect(() => {
-    const t = window.setInterval(() => void reloadDuels(), 5000); // les duels démarrent et finissent sans prévenir
-    return () => window.clearInterval(t);
-  }, [reloadDuels]);
   const [picked, setPicked] = useState<number[]>([]);
   const [limit, setLimit] = useState(240);
   const [busy, setBusy] = useState(false);
@@ -81,28 +75,6 @@ export default function ArenaLauncher() {
         <Link to="/enseignant/arene/generer" className="inline-flex shrink-0 items-center gap-2 rounded-lg border-2 border-brand px-4 py-2 text-sm font-bold text-brand-ink hover:bg-brand-light">
           <Camera className="h-4 w-4" /> Créer depuis une photo
         </Link>
-      </section>
-
-      <section className="rounded-lg border border-navy bg-white p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide">Duels en direct</h2>
-        <p className="mt-1 text-sm text-muted">Projette un duel entre deux étudiants : leurs requêtes s’écrivent à l’écran et la partie est commentée à voix haute.</p>
-        {duels.data && duels.data.items.length === 0 && <p className="mt-3 text-sm text-muted">Aucun duel en cours. Dès que deux étudiants s’affrontent, leur duel apparaît ici.</p>}
-        <ul className="mt-3 space-y-2">
-          {duels.data?.items.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <span className="min-w-0">
-                <span className="font-semibold">{d.challenger}</span> contre <span className="font-semibold">{d.opponent}</span>
-                <span className="text-muted"> · {d.title} · {d.difficulty}</span>
-                <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-bold text-white ${d.status === 'ACTIVE' ? 'bg-red-600' : 'bg-slate-500'}`}>
-                  {d.status === 'ACTIVE' ? `en cours · ${Math.floor(d.remainingSec / 60)}:${String(d.remainingSec % 60).padStart(2, '0')}` : 'en attente'}
-                </span>
-              </span>
-              <Link to={`/enseignant/arene/duel/${d.id}`} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white">
-                <Mic className="h-4 w-4" /> Commenter en direct
-              </Link>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section className="space-y-5 rounded-lg border border-navy bg-white p-5">

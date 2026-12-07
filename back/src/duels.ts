@@ -4,7 +4,6 @@
 import { Router } from 'express';
 import { requireAuth } from './auth.js';
 import { syncBadges } from './badges.js';
-import { castFor, liveCast, type Diagnosis, type Side, type Voice } from './commentary.js';
 import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
 import { prisma } from './db.js';
 import {
@@ -19,9 +18,7 @@ import {
   subjectFromLabel,
   subjectLabel,
 } from './format.js';
-import { generate, providerInUse } from './llm.js';
 import { describeTables, judge, runQuery } from './sql.js';
-import { explainAttempt } from './sqlsteps.js';
 import { findUser, grantPoints } from './services.js';
 
 export const duelsRouter = Router();
@@ -107,9 +104,6 @@ async function settle(duel: DuelRow) {
 
 const otherOf = (duel: DuelRow, userId: number) => (duel.challengerId === userId ? duel.opponent : duel.challenger);
 
-/** Côté d'un joueur pour le commentateur : A a lancé le duel, B l'a accepté. */
-const sideOf = (duel: { challengerId: number }, userId: number): Side => (duel.challengerId === userId ? 'A' : 'B');
-
 /**
  * Contre-exemple qui fait refuser une réponse pourtant juste sur le jeu de données (une requête qui tombe juste par chance
  * ne gagne pas un duel) ; `null` : rien à lui reprocher. Seul le réglage « strict » du défi refuse ; les avertissements
@@ -119,15 +113,6 @@ function luckyOnly(c: DuelRow['challenge'], answer: string): Counterexample | nu
   if (!c.setupSql || !c.solutionSql || counterMode(c.settings as { counterexample?: unknown } | null) !== 'strict') return null;
   const found = hunt(c.setupSql, c.solutionSql, answer, orderMattersOf(c));
   return found?.severity === 'error' ? found : null;
-}
-
-/** Ce que la correction dit d'une requête, pour le commentateur : erreur, bon résultat, ou étape où elle s'écarte de la solution. */
-function diagnose(c: DuelRow['challenge'], query: string): Diagnosis {
-  if (!c.setupSql || !c.solutionSql) return { state: 'error' };
-  const verdict = judge(c.setupSql, c.solutionSql, query, orderMattersOf(c));
-  if ('error' in verdict) return { state: 'error' };
-  if (verdict.passed) return { state: luckyOnly(c, query) ? 'lucky' : 'right' };
-  return { state: 'wrong', step: explainAttempt(c.setupSql, c.solutionSql, query, orderMattersOf(c)).divergeKind };
 }
 
 // ───────────── Vue d'ensemble ─────────────
@@ -364,153 +349,6 @@ const fmtTime = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 
-const remainingOf = (duel: { status: string; startedAt: Date | null; durationSec: number }) =>
-  duel.status === 'ACTIVE' && duel.startedAt
-    ? Math.max(0, Math.ceil((duel.startedAt.getTime() + duel.durationSec * 1000 - Date.now()) / 1000))
-    : duel.status === 'PENDING'
-      ? duel.durationSec
-      : 0;
-
-// ───────────── Écran du commentateur (enseignant, vidéoprojecteur) ─────────────
-// Ces routes sont déclarées avant « /duels/:id », réservée aux étudiants, qui capterait sinon « /duels/live ».
-
-const spectator = requireAuth('TEACHER', 'ADMIN');
-
-/** Mise en voix d'un fait par le modèle : réponse courte, délai court (au-delà, la phrase toute prête est dite à la place). */
-const voice: Voice = (system, content) => generate(system, [{ role: 'user', content }], 1000, undefined, { timeoutMs: 8000 });
-
-const castTables = new Map<number, ReturnType<typeof describeTables>>();
-const tablesFor = (c: { id: number; setupSql: string | null }) => {
-  if (!c.setupSql) return [];
-  let t = castTables.get(c.id);
-  if (!t) {
-    t = describeTables(c.setupSql);
-    castTables.set(c.id, t);
-  }
-  return t;
-};
-
-/** Duels à suivre : en cours, ou lancés depuis moins de 30 minutes et pas encore acceptés. */
-duelsRouter.get('/duels/live', spectator, async (_req, res) => {
-  const list = await prisma.duel.findMany({
-    where: { OR: [{ status: 'ACTIVE' }, { status: 'PENDING', createdAt: { gte: new Date(Date.now() - 30 * MIN) } }] },
-    orderBy: { createdAt: 'desc' },
-    take: 30,
-    include: { challenge: { select: { title: true, difficulty: true } }, challenger: true, opponent: true },
-  });
-  res.json({
-    items: list.map((d) => ({
-      id: d.id,
-      status: d.status,
-      challenger: fullName(d.challenger),
-      opponent: fullName(d.opponent),
-      title: d.challenge.title,
-      difficulty: difficultyLabel[d.challenge.difficulty],
-      remainingSec: remainingOf(d),
-    })),
-  });
-});
-
-/**
- * État du duel pour l'écran du commentateur : les deux joueurs, leur requête en cours d'écriture, et le commentaire.
- * L'écran relit cette route chaque seconde ; c'est ce passage qui fait avancer le commentaire et qui signale aux joueurs
- * qu'ils sont suivis (leur brouillon n'est envoyé et conservé, en mémoire, que pendant ce temps).
- */
-duelsRouter.get('/duels/:id/spectate', spectator, async (req, res) => {
-  const id = ID(req.params.id);
-  let duel = id ? await loadDuel(id) : null;
-  if (!duel) {
-    res.status(404).json({ error: 'Duel introuvable.' });
-    return;
-  }
-  duel = await settle(duel);
-  const c = duel.challenge;
-  const total = rowsTotal(c);
-  const [a, b, events] = await Promise.all([
-    progressOf(duel.id, duel.challengerId, total),
-    progressOf(duel.id, duel.opponentId, total),
-    prisma.duelEvent.findMany({ where: { duelId: duel.id }, orderBy: { createdAt: 'asc' } }),
-  ]);
-
-  // Prénoms à l'antenne ; deux joueurs du même prénom sont distingués par l'initiale du nom.
-  const same = duel.challenger.firstName === duel.opponent.firstName;
-  const names = {
-    A: same ? shortName(duel.challenger.firstName, duel.challenger.lastName) : duel.challenger.firstName,
-    B: same ? shortName(duel.opponent.firstName, duel.opponent.lastName) : duel.opponent.firstName,
-  };
-  const cast = castFor(duel.id, names);
-  cast.discreet = req.query.discreet === '1';
-  const remainingSec = remainingOf(duel);
-  const winner = duel.status !== 'FINISHED' ? null : duel.winnerId === duel.challengerId ? 'A' : duel.winnerId === duel.opponentId ? 'B' : 'draw';
-  cast.tick(
-    { title: c.title, statement: c.statement, difficulty: difficultyLabel[c.difficulty], status: duel.status, remainingSec, durationSec: duel.durationSec, winner, endNote: events.at(-1)?.text ?? '' },
-    providerInUse() ? voice : null,
-  );
-
-  const startedAt = duel.startedAt ?? duel.createdAt;
-  const player = (side: Side, u: typeof duel.challenger, p: { passed: number; total: number }) => {
-    const state = cast.players[side];
-    return {
-      side,
-      name: fullName(u),
-      onAir: names[side],
-      initials: initials(u.firstName, u.lastName),
-      sub: `${u.group?.name ?? 'IUT d’Amiens'} · Ligue ${leagueOf(u.points)}`,
-      passed: p.passed,
-      total: p.total,
-      draft: state.draft,
-      typing: Date.now() - state.draftAt < 3000,
-      clauses: state.clauses,
-      runs: state.runs,
-      submits: state.submits,
-    };
-  };
-
-  res.json({
-    id: duel.id,
-    status: duel.status,
-    ranked: duel.ranked,
-    stake: duel.ranked ? duel.stakePoints : 0,
-    durationSec: duel.durationSec,
-    remainingSec,
-    challenge: { title: c.title, statement: c.statement, difficulty: difficultyLabel[c.difficulty], tables: tablesFor(c) },
-    players: [player('A', duel.challenger, a), player('B', duel.opponent, b)],
-    winner,
-    feed: events.map((e) => {
-      // La ligne de fin porte l'identifiant du vainqueur : pour un abandon, c'est l'autre joueur qui a agi.
-      const actor = /abandonn/i.test(e.text) && e.userId ? (e.userId === duel.challengerId ? duel.opponentId : duel.challengerId) : e.userId;
-      return {
-        time: fmtTime(e.createdAt.getTime() - startedAt.getTime()),
-        who: actor === duel.challengerId ? names.A : actor === duel.opponentId ? names.B : '',
-        text: e.text,
-      };
-    }),
-    lines: cast.lines.slice(-6),
-    ai: Boolean(providerInUse()),
-  });
-});
-
-/**
- * Brouillon d'un joueur, envoyé par son navigateur pendant qu'un enseignant suit le duel : il s'affiche sur l'écran du
- * commentateur. Rien n'est gardé si personne ne regarde, et rien n'est écrit en base.
- */
-duelsRouter.post('/duels/:id/draft', requireAuth('STUDENT'), async (req, res) => {
-  const id = ID(req.params.id);
-  const userId = req.auth!.sub;
-  const cast = id ? liveCast(id) : null;
-  if (!id || !cast) {
-    res.json({ watched: false });
-    return;
-  }
-  const duel = await prisma.duel.findUnique({ where: { id }, select: { challengerId: true, opponentId: true, status: true } });
-  if (!duel || (duel.challengerId !== userId && duel.opponentId !== userId) || duel.status !== 'ACTIVE') {
-    res.status(404).json({ error: 'Duel introuvable ou terminé.' });
-    return;
-  }
-  cast.noteDraft(sideOf(duel, userId), String(req.body?.query ?? ''));
-  res.json({ watched: true });
-});
-
 duelsRouter.get('/duels/:id', requireAuth('STUDENT'), async (req, res) => {
   const id = ID(req.params.id);
   const userId = req.auth!.sub;
@@ -534,7 +372,12 @@ duelsRouter.get('/duels/:id', requireAuth('STUDENT'), async (req, res) => {
   ]);
 
   const startedAt = duel.startedAt;
-  const remainingSec = remainingOf(duel);
+  const remainingSec =
+    duel.status === 'ACTIVE' && startedAt
+      ? Math.max(0, Math.ceil((startedAt.getTime() + duel.durationSec * 1000 - Date.now()) / 1000))
+      : duel.status === 'PENDING'
+        ? duel.durationSec
+        : 0;
 
   const player = (u: typeof meUser, p: { passed: number; total: number }) => ({
     name: fullName(u),
@@ -552,8 +395,6 @@ duelsRouter.get('/duels/:id', requireAuth('STUDENT'), async (req, res) => {
     ranked: duel.ranked,
     stake: duel.ranked ? duel.stakePoints : 0,
     iAmChallenger: duel.challengerId === userId,
-    // Un enseignant suit ce duel sur l'écran du commentateur : le navigateur envoie alors le brouillon en cours.
-    spectated: Boolean(liveCast(duel.id)),
     durationSec: duel.durationSec,
     remainingSec,
     challenge: {
@@ -594,11 +435,7 @@ duelsRouter.post('/duels/:id/run', requireAuth('STUDENT'), async (req, res) => {
     res.status(404).json({ error: 'Duel introuvable ou terminé.' });
     return;
   }
-  const query = String(req.body?.query ?? '');
-  const out = runQuery(duel.challenge.setupSql ?? '', query);
-  // Duel suivi par un enseignant : le commentateur apprend ce que vaut cette exécution (le joueur, lui, ne reçoit que son résultat).
-  liveCast(duel.id)?.noteRun(sideOf(duel, userId), out.error ? { state: 'error' } : diagnose(duel.challenge, query));
-  res.json(out);
+  res.json(runQuery(duel.challenge.setupSql ?? '', String(req.body?.query ?? '')));
 });
 
 /** Soumet une réponse : elle est corrigée tout de suite, et la première réussite gagne le duel. */
@@ -627,17 +464,13 @@ duelsRouter.post('/duels/:id/submit', requireAuth('STUDENT'), async (req, res) =
     await prisma.attempt.create({
       data: { userId, challengeId: c.id, duelId: duel.id, answer, status: 'ERROR', feedback: { error: verdict.error } },
     });
-    liveCast(duel.id)?.noteSubmit(sideOf(duel, userId), { state: 'error' });
     res.json({ status: 'ERROR', message: verdict.error });
     return;
   }
+
   // Une requête qui tombe juste par chance ne gagne pas le duel : elle est refusée, contre-exemple à l'appui.
   const counter = verdict.passed ? luckyOnly(c, answer) : null;
   const passed = verdict.passed && !counter;
-  if (counter) liveCast(duel.id)?.noteSubmit(sideOf(duel, userId), { state: 'lucky' });
-  else if (!verdict.passed) {
-    liveCast(duel.id)?.noteSubmit(sideOf(duel, userId), { state: 'wrong', step: explainAttempt(c.setupSql, c.solutionSql, answer, orderMattersOf(c)).divergeKind });
-  }
   // Refusée sur contre-exemple : toutes les lignes sont justes ici, mais la progression reste en deçà d'une solution complète.
   const testsPassed = counter ? Math.max(0, verdict.testsTotal - 1) : verdict.testsPassed;
   const message = counter ? LUCKY_MESSAGE : verdict.message;

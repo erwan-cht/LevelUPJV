@@ -24,8 +24,6 @@ interface DuelState {
   ranked: boolean;
   stake: number;
   iAmChallenger: boolean;
-  /** Un enseignant suit le duel sur l'écran du commentateur. */
-  spectated?: boolean;
   remainingSec: number;
   challenge: {
     title: string;
@@ -94,24 +92,6 @@ export default function DuelLive() {
   }, [id]);
 
   const open = state?.status === 'PENDING' || state?.status === 'ACTIVE';
-
-  // Duel suivi par un enseignant : la requête en cours d'écriture part vers l'écran du commentateur, au plus toutes les
-  // 700 ms. Si personne ne regarde, rien n'est envoyé.
-  const spectated = Boolean(state?.spectated) && state?.status === 'ACTIVE';
-  const lastDraftAt = useRef(0);
-  const latestCode = useRef(code);
-  latestCode.current = code;
-  useEffect(() => {
-    if (!spectated) return;
-    const t = window.setTimeout(
-      () => {
-        lastDraftAt.current = Date.now();
-        void api(`/duels/${id}/draft`, { body: { query: latestCode.current } }).catch(() => undefined);
-      },
-      Math.max(0, 700 - (Date.now() - lastDraftAt.current)),
-    );
-    return () => window.clearTimeout(t);
-  }, [spectated, code, id]);
 
   useEffect(() => {
     void load();
@@ -182,11 +162,6 @@ export default function DuelLive() {
           <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase text-white ${active ? 'bg-red-600' : state.status === 'PENDING' ? 'bg-brand' : 'bg-slate-500'}`}>
             {active ? 'En cours' : state.status === 'PENDING' ? 'En attente' : state.status === 'FINISHED' ? 'Terminé' : 'Annulé'}
           </span>
-          {spectated && (
-            <span className="rounded bg-navy px-2 py-0.5 text-[10px] font-bold uppercase text-white" title="Ta requête en cours d’écriture apparaît sur l’écran de l’enseignant.">
-              Suivi en direct
-            </span>
-          )}
         </div>
         <p className="text-xs italic text-muted">
           {state.challenge.subject} · {state.challenge.difficulty} · {state.challenge.title}
@@ -356,7 +331,6 @@ export default function DuelLive() {
               <li>Si le chrono s’arrête avant, celui qui a le plus avancé l’emporte ; à égalité, personne ne gagne.</li>
               <li>La requête de ton adversaire reste masquée : tu ne vois que sa progression.</li>
               <li>Pas d’indices pendant un duel.</li>
-              <li>Un enseignant peut projeter le duel : ta requête en cours d’écriture apparaît alors sur son écran, et la partie est commentée à voix haute. Le badge « Suivi en direct » te le signale.</li>
             </ul>
           </Card>
         </aside>

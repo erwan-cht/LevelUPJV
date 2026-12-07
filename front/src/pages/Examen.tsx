@@ -116,6 +116,7 @@ function Rules() {
         <li>Pendant l’examen, reste sur cette page : changer d’onglet, passer à une autre fenêtre, réduire, fermer ou recharger la page <strong>bloque ta copie</strong>.</li>
         <li>Ton enseignant est prévenu tout de suite et décide de te débloquer, ou non.</li>
         <li>Tes réponses sont enregistrées au fur et à mesure : un blocage ne les efface pas.</li>
+        <li>Ta frappe est enregistrée pendant l’examen (ce que tu tapes, colles et effaces, avec l’heure) : ton enseignant peut rejouer l’écriture de ta copie. Ce journal est effacé au bout de trois mois.</li>
       </ul>
     </div>
   );
@@ -131,6 +132,33 @@ const readDrafts = (code: string): Record<string, string> => {
     return {};
   }
 };
+
+/** Une modification du texte d'une réponse : heure (ms), portion remplacée, texte inséré, manière (voir back/src/examReplay.ts). */
+type KeyEvent = [t: number, from: number, to: number, text: string, kind: 'i' | 't' | 'p' | 'd' | 'x' | 'u' | 'o'];
+
+/** Manière dont le texte a changé, d'après ce que le navigateur en dit (frappe, collage, suppression, coupure, annulation). */
+function kindOf(inputType: string): KeyEvent[4] {
+  if (inputType.startsWith('insertFromPaste') || inputType === 'insertFromDrop' || inputType === 'insertFromYank') return 'p';
+  if (inputType === 'deleteByCut') return 'x';
+  if (inputType.startsWith('delete')) return 'd';
+  if (inputType.startsWith('history')) return 'u';
+  if (inputType === 'insertText' || inputType === 'insertLineBreak' || inputType === 'insertParagraph' || inputType === 'insertCompositionText') return 't';
+  return 'o';
+}
+
+/** Ce qui sépare deux versions du texte : la portion remplacée de l'ancienne, et ce qui a été mis à sa place. */
+function diff(before: string, after: string): [from: number, to: number, inserted: string] {
+  let from = 0;
+  const max = Math.min(before.length, after.length);
+  while (from < max && before[from] === after[from]) from++;
+  let endBefore = before.length;
+  let endAfter = after.length;
+  while (endBefore > from && endAfter > from && before[endBefore - 1] === after[endAfter - 1]) {
+    endBefore--;
+    endAfter--;
+  }
+  return [from, endBefore, after.slice(from, endAfter)];
+}
 
 /** Signale une sortie de page. `keepalive` : la requête part même si la page se ferme. */
 function reportLeave(code: string, reason: string) {
@@ -252,12 +280,68 @@ function Workspace({ view }: { view: StudentView }) {
     }
   }, [serverLocked]);
 
+  // ── Journal de frappe : chaque modification du texte est notée et envoyée par lots, pour que l'enseignant puisse
+  // rejouer l'écriture de la copie. L'étudiant en est prévenu à l'entrée de l'examen (Rules).
+  const skew = useRef(0); // écart entre l'horloge du serveur et celle de cet appareil
+  useEffect(() => {
+    skew.current = view.serverNow - Date.now();
+  }, [view.serverNow]);
+  const typedKeys = useRef<Record<number, KeyEvent[]>>({}); // pas encore mis en lot, par défi
+  const recorded = useRef(new Set<number>()); // défis dont l'état de départ a été noté
+  const outbox = useRef<{ challengeId: number; batchId: string; events: KeyEvent[] }[]>([]);
+
+  const record = (id: number, before: string, after: string, inputType: string) => {
+    const list = (typedKeys.current[id] ??= []);
+    const t = Date.now() + skew.current;
+    // Premier changement depuis l'ouverture de la page : on note d'abord le texte tel qu'il était (code de départ, ou
+    // brouillon retrouvé après un rechargement).
+    if (!recorded.current.has(id)) {
+      recorded.current.add(id);
+      list.push([t, 0, 0, before, 'i']);
+    }
+    const [from, to, inserted] = diff(before, after);
+    list.push([t, from, to, inserted, kindOf(inputType)]);
+  };
+
+  /** Envoie les lots en attente. Un lot reste dans la boîte d'envoi tant que le serveur ne l'a pas reçu (il ignore les doublons). */
+  const flushKeys = useCallback(
+    (keepalive = false) => {
+      for (const [id, events] of Object.entries(typedKeys.current)) {
+        if (events.length) outbox.current.push({ challengeId: Number(id), batchId: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`, events });
+      }
+      typedKeys.current = {};
+      const batches = outbox.current.slice(0, 20);
+      if (!batches.length) return;
+      const token = getToken();
+      void fetch(`/api/exams/${code}/keys`, {
+        method: 'POST',
+        keepalive,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ batches }),
+      })
+        .then((res) => {
+          // Reçu, ou refusé pour de bon (4xx) : on ne le renverra pas. Erreur du serveur : on réessaiera.
+          if (res.status < 500) outbox.current = outbox.current.filter((b) => !batches.includes(b));
+        })
+        .catch(() => undefined);
+    },
+    [code],
+  );
+  useEffect(() => {
+    const t = window.setInterval(() => flushKeys(), 4000);
+    return () => {
+      window.clearInterval(t);
+      flushKeys(true);
+    };
+  }, [flushKeys]);
+
   useEffect(() => {
     if (serverLocked) return;
     const leave = (reason: string) => {
       if (reported.current) return;
       reported.current = true;
       setLocalLock(reason);
+      flushKeys(true); // ce qui a été tapé juste avant la sortie part avec le signalement
       reportLeave(code, reason);
     };
     const onVisibility = () => document.visibilityState === 'hidden' && leave('hidden');
@@ -277,7 +361,7 @@ function Workspace({ view }: { view: StudentView }) {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [code, serverLocked]);
+  }, [code, serverLocked, flushKeys]);
 
   // Signalement perdu (coupure réseau) : on le renvoie tant que le serveur n'a pas confirmé le blocage.
   useEffect(() => {
@@ -352,6 +436,7 @@ function Workspace({ view }: { view: StudentView }) {
     setBusy(true);
     try {
       for (const x of challenges) await save(x.id, textOf(x.id));
+      flushKeys();
       await api(`/exams/${code}/submit`, { body: {} });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Impossible de rendre la copie.');
@@ -423,7 +508,12 @@ function Workspace({ view }: { view: StudentView }) {
               <textarea
                 id="exam-editor"
                 value={textOf(c.id)}
-                onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
+                onChange={(e) => {
+                  const after = e.target.value;
+                  record(c.id, textOf(c.id), after, (e.nativeEvent as InputEvent).inputType ?? '');
+                  setDrafts((d) => ({ ...d, [c.id]: after }));
+                }}
+                maxLength={4000}
                 spellCheck={false}
                 rows={9}
                 disabled={locked}
