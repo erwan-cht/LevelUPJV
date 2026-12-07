@@ -8,7 +8,7 @@ import { AuditLog, StatCard, selectClass, useToast } from './ui';
 
 const statusInfo: Record<ContentStatus, { label: string; style: string }> = {
   publie: { label: 'Publié', style: 'bg-green-100 text-green-700' },
-  brouillon: { label: 'Brouillon', style: 'bg-brand-light text-brand' },
+  brouillon: { label: 'Brouillon', style: 'bg-brand-light text-brand-ink' },
   masque: { label: 'Masqué', style: 'bg-red-100 text-red-700' },
 };
 

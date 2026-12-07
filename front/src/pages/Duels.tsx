@@ -219,7 +219,7 @@ function DuelsContent({ data, reload }: { data: DuelsData; reload: () => Promise
           <Card>
             <div className="flex items-center justify-between">
               <CardTitle>Duels récents</CardTitle>
-              <Link to="/profil" className="text-xs font-semibold text-brand hover:underline">Voir l’historique</Link>
+              <Link to="/profil" className="text-xs font-medium text-brand-ink hover:underline">Voir l’historique</Link>
             </div>
             {data.recent.length === 0 ? (
               <p className="mt-3 text-sm text-muted">Aucun duel terminé pour le moment.</p>

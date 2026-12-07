@@ -46,6 +46,8 @@ ssh root@91.98.24.186 tail -f /root/levelupjv-deploy.log
 
 ## nginx
 
+Le déploiement automatique ne touche pas à nginx : après une modification de ces fichiers (dernière en date : le bloc `location /api/arena/generate`, qui laisse passer la photo d'un schéma, 6 Mo au plus), il faut les réinstaller à la main avec les commandes ci-dessous. Sans cela, l'envoi d'une photo est refusé par nginx (erreur 413), le reste du site n'est pas touché.
+
 Les fichiers de `deploy/nginx/` sont la copie de la configuration installée sur le VPS :
 
 | Fichier du dépôt | Emplacement sur le VPS |

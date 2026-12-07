@@ -52,7 +52,7 @@ export default function Connexion() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Logo to="/connexion" />
-          <a href="#aide" className="text-sm text-muted hover:text-brand">
+          <a href="#aide" className="text-sm text-muted hover:text-brand-ink">
             Besoin d’aide ?
           </a>
         </div>
@@ -135,7 +135,7 @@ export default function Connexion() {
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 Rester connecté
               </label>
-              <Link to="/mot-de-passe-oublie" className="font-semibold text-brand hover:underline">
+              <Link to="/mot-de-passe-oublie" className="font-medium text-brand-ink hover:underline">
                 Mot de passe oublié ?
               </Link>
             </div>

@@ -89,7 +89,7 @@ export default function MotDePasse() {
               </div>
               <Field label="Confirmer le nouveau mot de passe" value={confirm} onChange={setConfirm} show={show} autoComplete="new-password" />
 
-              <button type="button" onClick={() => setShow((s) => !s)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
+              <button type="button" onClick={() => setShow((s) => !s)} className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink hover:underline">
                 {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 {show ? 'Masquer les mots de passe' : 'Afficher les mots de passe'}
               </button>

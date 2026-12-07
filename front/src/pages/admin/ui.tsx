@@ -13,7 +13,7 @@ const roleStyle: Record<AccountRole, string> = {
 const statusStyle: Record<AccountStatus, string> = {
   actif: 'bg-green-100 text-green-700',
   suspendu: 'bg-red-100 text-red-700',
-  'en-attente': 'bg-brand-light text-brand',
+  'en-attente': 'bg-brand-light text-brand-ink',
 };
 
 export function RoleBadge({ role }: { role: AccountRole }) {

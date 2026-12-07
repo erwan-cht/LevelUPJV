@@ -75,11 +75,18 @@ function byRules(r: ExplainResult, f: { step: Step; stepIndex: number }): string
 }
 
 
+/** Précision donnée au modèle quand le constat porte sur un contre-exemple, et non sur le jeu de données du défi. */
+const COUNTER_CONTEXT = `<contexte>
+La requête de l'étudiant donne le bon résultat sur le jeu de données du défi. La plateforme a construit une autre base, plus petite, sur laquelle elle se trompe : le constat ci-dessous porte sur cette base, et c'est elle que l'animation montre. Dis-lui que sa requête passait « par chance » et explique ce que cette base révèle.
+</contexte>
+
+`;
+
 /** Contenu envoyé au modèle : énoncé, requête de l'élève, constat chiffré. Jamais la solution. */
-export function promptFor(statement: string, query: string, result: ExplainResult): string | null {
+export function promptFor(statement: string, query: string, result: ExplainResult, onCounterexample = false): string | null {
   const f = findings(result);
   if (result.passed !== false || !f) return null;
-  return `<enonce>
+  return `${onCounterexample ? COUNTER_CONTEXT : ''}<enonce>
 ${statement.slice(0, 2000)}
 </enonce>
 
@@ -92,13 +99,16 @@ ${f.text}
 </constat>`;
 }
 
-/** Réponse du tuteur pour une requête fausse ; `null` si rien à expliquer (réponse juste, étape introuvable). */
-export async function tutor(statement: string, query: string, result: ExplainResult): Promise<TutorReply | null> {
+/**
+ * Réponse du tuteur pour une requête fausse ; `null` si rien à expliquer (réponse juste, étape introuvable).
+ * `onCounterexample` : le constat a été établi sur une base de contre-exemple (la requête passe sur le jeu de données du défi).
+ */
+export async function tutor(statement: string, query: string, result: ExplainResult, onCounterexample = false): Promise<TutorReply | null> {
   if (result.passed !== false) return null;
   const f = findings(result);
   if (!f) return null;
 
-  const prompt = promptFor(statement, query, result);
+  const prompt = promptFor(statement, query, result, onCounterexample);
   if (prompt) {
     try {
       const text = await generate(SYSTEM, [{ role: 'user', content: prompt }], 2000);
@@ -107,5 +117,6 @@ export async function tutor(statement: string, query: string, result: ExplainRes
       // Quota, réseau, clé ou modèle invalide… (déjà journalisé) : l'élève ne doit pas rester sans réponse.
     }
   }
-  return { text: byRules(result, f), source: 'rules', stepIndex: f.stepIndex };
+  const advice = byRules(result, f);
+  return { text: onCounterexample ? `Ta requête passait par chance sur le jeu de données. Sur cette base réduite : ${advice.charAt(0).toLowerCase()}${advice.slice(1)}` : advice, source: 'rules', stepIndex: f.stepIndex };
 }

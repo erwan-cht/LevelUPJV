@@ -4,9 +4,11 @@ import Comptes from './pages/admin/Comptes';
 import Contenus from './pages/admin/Contenus';
 import Promotions from './pages/admin/Promotions';
 import Referentiel from './pages/admin/Referentiel';
+import ArenaGenerator from './arena/ArenaGenerator';
 import ArenaHost from './arena/ArenaHost';
 import ArenaJoin from './arena/ArenaJoin';
 import ArenaLauncher from './arena/ArenaLauncher';
+import ArenaPhoto from './arena/ArenaPhoto';
 import ArenaPlay from './arena/ArenaPlay';
 import Assistant from './pages/Assistant';
 import Classement from './pages/Classement';
@@ -28,6 +30,7 @@ import Aide from './pages/teacher/Aide';
 import Competences from './pages/teacher/Competences';
 import CreerDefi from './pages/teacher/CreerDefi';
 import Examens from './pages/teacher/Examens';
+import ExamenRejeu from './pages/teacher/ExamenRejeu';
 import ExamenSuivi from './pages/teacher/ExamenSuivi';
 import MesPromos from './pages/teacher/MesPromos';
 
@@ -62,9 +65,12 @@ export default function App() {
         <Route index element={<MesPromos />} />
         <Route path="challenges" element={<CreerDefi />} />
         <Route path="arene" element={<ArenaLauncher />} />
+        <Route path="arene/generer" element={<ArenaGenerator />} />
+        <Route path="arene/photo" element={<ArenaPhoto />} />
         <Route path="arene/:code" element={<ArenaHost />} />
         <Route path="examens" element={<Examens />} />
         <Route path="examens/:code" element={<ExamenSuivi />} />
+        <Route path="examens/:code/rejeu/:userId" element={<ExamenRejeu />} />
         <Route path="competences" element={<Competences />} />
         <Route path="aide" element={<Aide />} />
         <Route path="parametres" element={<Parametres />} />

@@ -14,10 +14,12 @@ import {
 } from './format.js';
 import { adminRouter } from './admin.js';
 import { arenaRouter } from './arena.js';
+import { arenaGenRouter } from './arenaGen.js';
 import { examRouter } from './exam.js';
 import { explainAttempt } from './sqlsteps.js';
 import { tutor } from './tutor.js';
 import { chatRouter } from './chat.js';
+import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
 import { defaultCourse, pagesForStep } from './courses.js';
 import { duelsRouter } from './duels.js';
 import { profileRouter } from './profile.js';
@@ -45,8 +47,17 @@ const ID = (v: unknown) => {
 interface ChallengeSettings {
   maxAttempts?: number | null;
   orderMatters?: boolean;
+  /** Chasse au contre-exemple : « strict » (par défaut), « warn » ou « off ». */
+  counterexample?: string;
 }
 const settingsOf = (c: { settings: unknown }) => (c.settings ?? {}) as ChallengeSettings;
+
+/** Contre-exemple demandé par le navigateur (`counterexample: true`) pour cette requête ; `null` : non demandé ou introuvable. */
+function counterFor(c: { setupSql: string | null; solutionSql: string | null; settings: unknown }, body: unknown, query: string): Counterexample | null {
+  if ((body as { counterexample?: unknown } | undefined)?.counterexample !== true || !c.setupSql || !c.solutionSql) return null;
+  const found = hunt(c.setupSql, c.solutionSql, query, settingsOf(c).orderMatters);
+  return found?.explainable ? found : null;
+}
 
 // ───────────── Connexion ─────────────
 
@@ -361,7 +372,13 @@ api.post('/challenges/:id/explain', requireAuth('STUDENT'), async (req, res) => 
     res.status(400).json({ error: q.error });
     return;
   }
-  res.json(explainAttempt(c.setupSql, c.solutionSql, q.query));
+  // « Voir l'exécution sur le contre-exemple » : mêmes étapes, rejouées sur la base réduite où la requête se trompe.
+  const counter = counterFor(c, req.body, q.query);
+  if (req.body?.counterexample === true && !counter) {
+    res.status(404).json({ error: 'Aucun contre-exemple à rejouer pour cette requête.' });
+    return;
+  }
+  res.json(counter ? { ...explainAttempt(counter.setupSql, c.solutionSql, q.query, settingsOf(c).orderMatters), onCounterexample: true } : explainAttempt(c.setupSql, c.solutionSql, q.query));
 });
 
 const TUTOR_PER_HOUR = 10;
@@ -394,12 +411,14 @@ api.post('/challenges/:id/tutor', requireAuth('STUDENT'), async (req, res) => {
     return;
   }
 
-  const result = explainAttempt(c.setupSql, c.solutionSql, q.query);
+  // Le tuteur peut aussi commenter le contre-exemple : le constat porte alors sur la base réduite.
+  const counter = counterFor(c, req.body, q.query);
+  const result = counter ? explainAttempt(counter.setupSql, c.solutionSql, q.query, settingsOf(c).orderMatters) : explainAttempt(c.setupSql, c.solutionSql, q.query);
   if (!result.supported || result.error) {
     res.json({ ...result, tutor: null });
     return;
   }
-  const reply = await tutor(c.statement, q.query, result);
+  const reply = await tutor(c.statement, q.query, result, Boolean(counter));
   if (reply?.source === 'ai') {
     await prisma.hint.create({
       data: { userId, challengeId: c.id, level: 0, prompt: q.query.slice(0, 2000), response: reply.text, cost: 0 },
@@ -451,10 +470,18 @@ api.post('/challenges/:id/attempt', requireAuth('STUDENT'), async (req, res) => 
     return;
   }
 
+  // Chasse au contre-exemple : le résultat est le bon sur ce jeu de données, mais la requête est-elle juste ailleurs ?
+  // En mode strict, un contre-exemple sûr fait refuser la réponse ; sinon (ou s'il repose sur un NULL inédit) il est
+  // montré comme une remarque et la réponse est acceptée.
+  const mode = counterMode(settings);
+  const counter = verdict.passed && mode !== 'off' ? hunt(c.setupSql, c.solutionSql, answer, settings.orderMatters) : null;
+  const refused = counter !== null && mode === 'strict' && counter.severity === 'error';
+  const passed = verdict.passed && !refused;
+
   // Les indices ne coûtent rien tant que le défi n'est pas réussi : leur coût est déduit du gain,
   // une seule fois, au premier succès (jamais en dessous de zéro).
   const hintCost = (await prisma.hint.aggregate({ where: { userId, challengeId: c.id }, _sum: { cost: true } }))._sum.cost ?? 0;
-  const award = verdict.passed && already === 0 ? Math.max(0, c.basePoints - hintCost) : 0;
+  const award = passed && already === 0 ? Math.max(0, c.basePoints - hintCost) : 0;
 
   await prisma.$transaction(async (tx) => {
     await tx.attempt.create({
@@ -462,25 +489,33 @@ api.post('/challenges/:id/attempt', requireAuth('STUDENT'), async (req, res) => 
         userId,
         challengeId: c.id,
         answer,
-        status: verdict.passed ? 'PASSED' : 'FAILED',
+        status: passed ? 'PASSED' : 'FAILED',
         testsPassed: verdict.testsPassed,
         testsTotal: verdict.testsTotal,
-        feedback: JSON.parse(JSON.stringify({ expected: verdict.expected, obtained: verdict.obtained })),
+        feedback: JSON.parse(
+          JSON.stringify({
+            expected: verdict.expected,
+            obtained: verdict.obtained,
+            ...(counter ? { counterexample: { kind: counter.kind, severity: counter.severity, refused, tables: counter.tables, expected: counter.expected, obtained: counter.obtained } } : {}),
+          }),
+        ),
       },
     });
     if (award > 0) await grantPoints(tx, userId, { points: award, reason: `challenge:${c.id}`, activity: true });
   });
-  if (verdict.passed) await syncBadges(userId);
+  if (passed) await syncBadges(userId);
 
   res.json({
-    status: verdict.passed ? 'PASSED' : 'FAILED',
-    message: verdict.message,
+    status: passed ? 'PASSED' : 'FAILED',
+    message: refused ? LUCKY_MESSAGE : verdict.message,
     expected: verdict.expected,
     obtained: verdict.obtained,
     testsPassed: verdict.testsPassed,
     testsTotal: verdict.testsTotal,
     pointsAwarded: award,
-    hintCost: verdict.passed && already === 0 ? hintCost : 0,
+    hintCost: passed && already === 0 ? hintCost : 0,
+    counterexample: counter ? counterView(counter) : null,
+    refused,
   });
 });
 
@@ -535,6 +570,7 @@ api.use(profileRouter);
 api.use(duelsRouter);
 api.use(chatRouter);
 api.use(quizRouter);
+api.use(arenaGenRouter);
 api.use(arenaRouter);
 api.use(examRouter);
 api.use(skillsRouter);

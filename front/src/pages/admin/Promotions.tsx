@@ -101,7 +101,7 @@ export default function Promotions() {
             </div>
 
             <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs">
-              <button onClick={() => run(() => addGroup(p.id), `Groupe ajouté à ${p.name}`)} className="font-semibold text-brand hover:underline">+ Ajouter un groupe</button>
+              <button onClick={() => run(() => addGroup(p.id), `Groupe ajouté à ${p.name}`)} className="font-medium text-brand-ink hover:underline">+ Ajouter un groupe</button>
               <Link to="/admin" className="text-muted hover:text-navy">Voir les comptes →</Link>
             </div>
           </section>

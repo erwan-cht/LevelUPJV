@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, Lock, X } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api';
 import { Breadcrumb, Card, CardTitle, buttonBrand, buttonOutline, buttonPrimary } from '../../components/ui';
 import { formatClock, useCountdown, useStream } from '../../stream';
@@ -99,6 +99,25 @@ export default function ExamenSuivi() {
   const [toasts, setToasts] = useState<ExamEvent[]>([]);
   const [copy, setCopy] = useState<{ seat: Seat; items: { challengeId: number; title: string; answer: string; correct: boolean }[] } | null>(null);
   const [now, setNow] = useState(Date.now());
+  // Journal de frappe, résumé par étudiant : nombre de modifications et insertions en bloc (collages).
+  const [keylog, setKeylog] = useState<Record<number, { events: number; blocks: number; biggest: number }>>({});
+  const examCode = data?.code;
+  const examStatus = data?.status;
+  useEffect(() => {
+    if (!examCode || examStatus === 'LOBBY') return;
+    let stop = false;
+    const load = () =>
+      api<{ items: { userId: number; events: number; blocks: number; biggest: number }[] }>(`/exams/${examCode}/keylog`)
+        .then((r) => !stop && setKeylog(Object.fromEntries(r.items.map((k) => [k.userId, k]))))
+        .catch(() => undefined);
+    void load();
+    // Pendant l'examen, le résumé se met à jour deux fois par minute ; une fois terminé, il ne bouge plus.
+    const t = examStatus === 'RUNNING' ? window.setInterval(() => void load(), 30_000) : undefined;
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+    };
+  }, [examCode, examStatus]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 5000);
@@ -176,8 +195,11 @@ export default function ExamenSuivi() {
   };
 
   const exportCsv = () => {
-    const rows = [['Nom', 'Pseudo', 'Statut', 'Sorties de page', 'Défis enregistrés', 'Défis réussis', 'Note /20']];
-    for (const s of data.seats) rows.push([s.name, s.pseudo, SEAT[s.status].label, String(s.leaveCount), String(s.answered), `${s.correct}/${data.total}`, String(s.grade).replace('.', ',')]);
+    const rows = [['Nom', 'Pseudo', 'Statut', 'Sorties de page', 'Défis enregistrés', 'Défis réussis', 'Note /20', 'Insertions en bloc', 'Plus gros bloc (caractères)']];
+    for (const s of data.seats) {
+      const k = keylog[s.userId];
+      rows.push([s.name, s.pseudo, SEAT[s.status].label, String(s.leaveCount), String(s.answered), `${s.correct}/${data.total}`, String(s.grade).replace('.', ','), String(k?.blocks ?? 0), String(k?.biggest ?? 0)]);
+    }
     const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -322,6 +344,7 @@ export default function ExamenSuivi() {
                     <th className="py-2 pr-3 font-semibold">Sorties</th>
                     <th className="py-2 pr-3 font-semibold">Enregistrés</th>
                     <th className="py-2 pr-3 font-semibold">Réussis</th>
+                    <th className="py-2 pr-3 font-semibold" title="Texte arrivé d’un coup dans une réponse (30 caractères ou plus) : le plus souvent un collage.">Blocs insérés</th>
                     <th className="py-2 font-semibold"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
@@ -341,6 +364,13 @@ export default function ExamenSuivi() {
                       <td className={`py-2 pr-3 tabular-nums ${s.leaveCount > 0 ? 'font-semibold text-red-700' : ''}`}>{s.leaveCount}</td>
                       <td className="py-2 pr-3 tabular-nums">{s.answered} / {data.total}</td>
                       <td className="py-2 pr-3 tabular-nums">{s.correct} / {data.total} <span className="text-xs text-muted">({s.grade}/20)</span></td>
+                      <td className="py-2 pr-3 text-xs tabular-nums">
+                        {keylog[s.userId]?.blocks ? (
+                          <span className="font-semibold text-brand-ink">{keylog[s.userId].blocks} · max {keylog[s.userId].biggest} car.</span>
+                        ) : (
+                          <span className="text-muted">{keylog[s.userId]?.events ? 'aucun' : '—'}</span>
+                        )}
+                      </td>
                       <td className="py-2 text-right">
                         <span className="inline-flex gap-1.5">
                           {data.status === 'RUNNING' && s.status === 'EXCLUDED' && (
@@ -350,6 +380,7 @@ export default function ExamenSuivi() {
                             <button onClick={() => unlock(s)} disabled={!!busy} className="rounded bg-brand px-2 py-1 text-[11px] font-semibold text-white">Débloquer</button>
                           )}
                           <button onClick={() => void openCopy(s)} className="rounded border border-slate-300 px-2 py-1 text-[11px] hover:bg-slate-100">Copie</button>
+                          <Link to={`/enseignant/examens/${data.code}/rejeu/${s.userId}`} className="rounded border border-slate-300 px-2 py-1 text-[11px] hover:bg-slate-100">Rejeu</Link>
                         </span>
                       </td>
                     </tr>
