@@ -102,6 +102,36 @@ test('étape fautive nommée, sauf en commentaire discret', () => {
   assert.match(quiet.c.prompt(SNAP, []), /HAVING/);
 });
 
+test('requête qui tombe juste par chance : annoncée à l’exécution (sauf en discret), et refusée à la soumission', () => {
+  const { c, wait } = cast();
+  c.tick(SNAP, null);
+  wait(7000);
+  c.noteRun('A', { state: 'lucky' });
+  c.tick(SNAP, null);
+  assert.match(texts(c).at(-1)!, /par chance|ne tient pas/);
+  assert.match(c.prompt(SNAP, []), /serait refusée à la soumission/);
+
+  wait(1000);
+  c.noteSubmit('A', { state: 'lucky' });
+  c.tick(SNAP, null);
+  assert.match(texts(c).at(-1)!, /[Rr]efusé/, 'dit tout de suite : c’est le moment fort');
+  assert.equal(c.players.A.submits, 1);
+
+  // Commentaire discret : on ne souffle pas au joueur que son résultat est trompeur, mais le refus, lui, est public.
+  const quiet = cast();
+  quiet.c.discreet = true;
+  quiet.c.tick(SNAP, null);
+  quiet.wait(7000);
+  quiet.c.noteRun('B', { state: 'lucky' });
+  quiet.c.tick(SNAP, null);
+  assert.ok(!/chance|autre base|validation/.test(texts(quiet.c).at(-1)!));
+  assert.ok(!quiet.c.prompt(SNAP, []).includes('par chance'));
+  quiet.wait(1000);
+  quiet.c.noteSubmit('B', { state: 'lucky' });
+  quiet.c.tick(SNAP, null);
+  assert.match(texts(quiet.c).at(-1)!, /[Rr]efusé/);
+});
+
 test('dix exécutions identiques ne font pas dix phrases', () => {
   const { c, wait } = cast();
   c.tick(SNAP, null);

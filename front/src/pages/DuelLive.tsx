@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError, api } from '../api';
 import CodeEditor from '../components/CodeEditor';
+import CounterexamplePanel, { type Counterexample } from '../components/CounterexamplePanel';
 import DataTable, { type TableData } from '../components/DataTable';
 import PageState from '../components/PageState';
 import { useMe } from '../me';
@@ -38,7 +39,7 @@ interface DuelState {
   opponent: PlayerState;
   winner: 'me' | 'opponent' | 'draw' | null;
   feed: { time: string; who: string; text: string }[];
-  lastResult: { status: 'PASSED' | 'FAILED' | 'ERROR'; message: string; expected: TableData | null; obtained: TableData | null } | null;
+  lastResult: { status: 'PASSED' | 'FAILED' | 'ERROR'; message: string; expected: TableData | null; obtained: TableData | null; counterexample?: Counterexample | null } | null;
 }
 
 interface Verdict {
@@ -46,6 +47,8 @@ interface Verdict {
   message: string;
   expected?: TableData;
   obtained?: TableData;
+  /** Réponse refusée parce qu'elle ne passait que par chance : la base où elle se trompe. */
+  counterexample?: Counterexample | null;
 }
 
 export default function DuelLive() {
@@ -313,7 +316,8 @@ export default function DuelLive() {
                   >
                     {feedback.status === 'PASSED' ? 'Bravo ! Résultat identique à celui attendu.' : feedback.message}
                   </p>
-                  {feedback.status === 'FAILED' && feedback.expected && feedback.obtained && (
+                  {feedback.status === 'FAILED' && feedback.counterexample && <CounterexamplePanel counter={feedback.counterexample} refused />}
+                  {feedback.status === 'FAILED' && !feedback.counterexample && feedback.expected && feedback.obtained && (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <DataTable title="Attendu" table={feedback.expected} />
                       <DataTable title="Obtenu" table={feedback.obtained} />
@@ -348,6 +352,7 @@ export default function DuelLive() {
             <CardTitle>Règles du duel</CardTitle>
             <ul className="mt-3 list-disc space-y-2 pl-4 text-xs text-muted marker:text-sky-600">
               <li>Le premier qui obtient le résultat attendu gagne les points.</li>
+              <li>Une requête qui ne tombe juste que par chance est refusée : la plateforme te montre une base où elle se trompe.</li>
               <li>Si le chrono s’arrête avant, celui qui a le plus avancé l’emporte ; à égalité, personne ne gagne.</li>
               <li>La requête de ton adversaire reste masquée : tu ne vois que sa progression.</li>
               <li>Pas d’indices pendant un duel.</li>

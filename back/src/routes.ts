@@ -19,7 +19,7 @@ import { examRouter } from './exam.js';
 import { explainAttempt } from './sqlsteps.js';
 import { tutor } from './tutor.js';
 import { chatRouter } from './chat.js';
-import { counterMode, hunt, type Counterexample } from './counterexample.js';
+import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
 import { defaultCourse, pagesForStep } from './courses.js';
 import { duelsRouter } from './duels.js';
 import { profileRouter } from './profile.js';
@@ -51,9 +51,6 @@ interface ChallengeSettings {
   counterexample?: string;
 }
 const settingsOf = (c: { settings: unknown }) => (c.settings ?? {}) as ChallengeSettings;
-
-/** Ce que le navigateur reçoit d'un contre-exemple (le script SQL de la base reste côté serveur). */
-const counterView = ({ setupSql: _setupSql, ...shown }: Counterexample) => shown;
 
 /** Contre-exemple demandé par le navigateur (`counterexample: true`) pour cette requête ; `null` : non demandé ou introuvable. */
 function counterFor(c: { setupSql: string | null; solutionSql: string | null; settings: unknown }, body: unknown, query: string): Counterexample | null {
@@ -510,9 +507,7 @@ api.post('/challenges/:id/attempt', requireAuth('STUDENT'), async (req, res) => 
 
   res.json({
     status: passed ? 'PASSED' : 'FAILED',
-    message: refused
-      ? 'Ton résultat est le bon sur ce jeu de données, mais ta requête n’est pas juste dans tous les cas : voici une base où elle se trompe.'
-      : verdict.message,
+    message: refused ? LUCKY_MESSAGE : verdict.message,
     expected: verdict.expected,
     obtained: verdict.obtained,
     testsPassed: verdict.testsPassed,

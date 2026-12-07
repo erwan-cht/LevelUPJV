@@ -11,7 +11,8 @@ export type Side = 'A' | 'B';
 
 /** Ce que la correction dit d'une requête exécutée ou soumise pendant le duel. */
 export interface Diagnosis {
-  state: 'error' | 'right' | 'wrong';
+  /** « lucky » : le résultat est le bon sur le jeu de données, mais un contre-exemple montre que la requête est fausse. */
+  state: 'error' | 'right' | 'wrong' | 'lucky';
   /** Étape où la requête s'écarte de la solution (quand elle est fausse et que la visualisation sait le dire). */
   step?: StepKind;
 }
@@ -208,6 +209,19 @@ export class Caster {
     if (d.state === 'error') {
       p.last = p.lastQuiet = 'erreur SQL à la dernière exécution';
       if (!repeat) this.pending.push({ kind: 'run', side, text: `${name} exécute sa requête : la base renvoie une erreur SQL.`, say: [`Aïe, erreur SQL pour ${name}. Il faut relire la requête.`, `${name} exécute, et la base refuse : une erreur à corriger.`] });
+    } else if (d.state === 'lucky') {
+      // Le joueur voit le bon résultat, mais sa requête serait refusée : en commentaire discret, on ne le lui souffle pas.
+      p.last = 'résultat juste à la dernière exécution, mais par chance : la requête serait refusée à la soumission';
+      p.lastQuiet = 'a exécuté sa requête';
+      if (!repeat) {
+        this.pending.push({
+          kind: 'run',
+          side,
+          text: `${name} exécute sa requête : le résultat affiché est le bon, mais par chance. La plateforme connaît une base où cette requête se trompe : elle serait refusée à la soumission.`,
+          say: [`Attention, le résultat de ${name} tombe juste… par chance ! Cette requête ne passerait pas la validation.`, `${name} croit tenir la solution, mais sa requête ne tient pas sur une autre base.`],
+          quiet: { text: `${name} exécute sa requête et regarde son résultat.`, say: [`${name} exécute sa requête et étudie le résultat.`, `Nouvelle exécution pour ${name}, qui scrute son résultat.`] },
+        });
+      }
     } else if (d.state === 'right') {
       p.last = p.lastQuiet = 'bon résultat à la dernière exécution, pas encore soumis';
       if (!repeat) this.pending.push({ kind: 'run', side, urgent: true, text: `${name} exécute sa requête : le résultat est le bon, il ne reste qu'à soumettre.`, say: [`${name} a le bon résultat à l’écran ! Il ne reste qu’à soumettre.`, `Ça y est, le résultat de ${name} est le bon. Encore faut-il valider !`] });
@@ -237,6 +251,18 @@ export class Caster {
     const name = this.names[side];
     p.submits++;
     if (d.state === 'right') return; // la victoire est annoncée par la fin du duel
+    if (d.state === 'lucky') {
+      // Le verdict est affiché au joueur lui-même : rien à taire, même en commentaire discret.
+      p.last = p.lastQuiet = 'soumission refusée : la requête tombait juste par chance, un contre-exemple l’a montré';
+      this.pending.push({
+        kind: 'submit',
+        side,
+        urgent: true,
+        text: `${name} soumet une requête dont le résultat est le bon sur le jeu de données, mais la plateforme a trouvé une base où elle se trompe : la soumission est refusée.`,
+        say: [`Coup de théâtre ! ${name} soumet, le résultat est le bon… et c’est refusé : sa requête tombait juste par chance.`, `${name} pensait avoir gagné, mais la plateforme a trouvé une base où sa requête se trompe. Refusé !`],
+      });
+      return;
+    }
     const where = d.state === 'wrong' && d.step ? AT[d.step] : '';
     const quiet = { text: `${name} soumet sa solution : elle est refusée${d.state === 'error' ? ' (erreur SQL)' : ''}.`, say: [`${name} soumet… et c’est refusé ! Le duel continue.`, `Tentative de ${name} : refusée. Rien n’est joué.`] };
     p.lastQuiet = d.state === 'error' ? 'soumission refusée : erreur SQL' : 'soumission refusée';

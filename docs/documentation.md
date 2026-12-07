@@ -291,7 +291,9 @@ Règles d'équité (une base que l'énoncé exclut ne prouve rien) : le schéma 
 
 Effet sur `POST /api/challenges/:id/attempt` : la réponse porte `counterexample` (tables réduites, cellules modifiées, résultat attendu et obtenu, nombre de bases essayées) et `refused`. Réglage par défi, `settings.counterexample` (formulaire « Créer un défi ») : `strict` (par défaut, la réponse est refusée), `warn` (acceptée, contre-exemple montré), `off`. La variable d'environnement `COUNTEREXAMPLE_MODE=warn|off` plafonne ce réglage pour tout le site sans redéployer. `POST …/explain` et `…/tutor` acceptent `counterexample: true` pour rejouer la visualisation, et le tuteur, sur la base réduite.
 
-Limites : la chasse ne s'applique qu'à la page d'un défi (pas à l'arène, aux duels ni aux examens) ; ne rien trouver n'est pas une preuve ; les jeux de données avec déclencheurs, colonnes calculées ou tables virtuelles ne sont pas chassés.
+En duel (`POST /api/duels/:id/submit`), la règle est la même en mode strict : une réponse qui ne passe que par chance est refusée et ne gagne pas le duel. Le joueur reçoit le contre-exemple, sa progression reste en deçà d'une solution complète, le fil du duel le signale et le commentateur l'annonce.
+
+Limites : la chasse s'applique à la page d'un défi et aux duels (pas à l'arène ni aux examens) ; ne rien trouver n'est pas une preuve ; les jeux de données avec déclencheurs, colonnes calculées ou tables virtuelles ne sont pas chassés.
 
 ### Arène à partir d'un schéma (`generator.ts`, `arenaGen.ts`)
 

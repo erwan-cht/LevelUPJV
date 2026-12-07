@@ -782,6 +782,12 @@ export function hunt(setupSql: string, solutionSql: string, answer: string, orde
   return result;
 }
 
+/** Message d'une réponse refusée parce qu'elle ne passait que par chance. */
+export const LUCKY_MESSAGE = 'Ton résultat est le bon sur ce jeu de données, mais ta requête n’est pas juste dans tous les cas : voici une base où elle se trompe.';
+
+/** Ce que le navigateur reçoit d'un contre-exemple (le script SQL de la base reste côté serveur). */
+export const counterView = ({ setupSql: _setupSql, ...shown }: Counterexample) => shown;
+
 export type CounterMode = 'strict' | 'warn' | 'off';
 
 /**
