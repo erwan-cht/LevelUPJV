@@ -102,6 +102,8 @@ front/src/
 | `/enseignant` | `teacher/MesPromos.tsx` | Enseignant |
 | `/enseignant/challenges` | `teacher/CreerDefi.tsx` | Enseignant |
 | `/enseignant/examens` · `/enseignant/examens/:code` | `teacher/Examens.tsx` · `teacher/ExamenSuivi.tsx` | Enseignant |
+| `/enseignant/arene/generer` · `/enseignant/arene/photo` | `arena/ArenaGenerator.tsx` · `arena/ArenaPhoto.tsx` (arène à partir d'un schéma, envoi de la photo depuis le téléphone) | Enseignant |
+| `/enseignant/arene/duel/:id` | `arena/DuelCast.tsx` (duel projeté et commenté) | Enseignant |
 | `/enseignant/competences` | `teacher/Competences.tsx` | Enseignant |
 | `/enseignant/aide` | `teacher/Aide.tsx` | Enseignant |
 | `/enseignant/parametres` | `Parametres.tsx` | Enseignant |
@@ -274,6 +276,54 @@ Serveur Express (`server.ts`) qui lit et écrit dans PostgreSQL via Prisma. Tout
 - un duel dure 10 minutes ; le premier à obtenir le résultat attendu gagne 60 points (duel classé). Au bout du chrono, celui qui a le plus avancé l'emporte ; à égalité, personne ne gagne.
 
 **Configuration :** variables dans `back/.env` (`DATABASE_URL`, `JWT_SECRET`, `PORT`), voir `.env.example`.
+
+## 6 quater. Contre-exemples, arène générée, duels commentés (07/12/2026)
+
+### Chasseur de contre-exemples (`counterexample.ts`)
+
+La correction compare la réponse à la requête de référence sur un seul jeu de données : une requête fausse peut passer par chance. Quand une réponse passe, le serveur cherche donc une autre base, au même schéma, où les deux requêtes ne donnent pas le même résultat. Décider si deux requêtes SQL sont équivalentes est indécidable en général : on ne prouve rien, on cherche un contre-exemple.
+
+1. **Bases voisines**, de la plus proche du jeu de données à la plus éloignée : même base lue dans l'autre sens (`PRAGMA reverse_unordered_selects`, pour un `ORDER BY` oublié), extraits, valeurs échangées dans une colonne, constantes lues dans les deux requêtes (« > 50 » donne 49, 50 et 51), lignes ajoutées, puis `NULL`. Au plus 600 bases, 0,4 s.
+2. **Comparaison** des deux requêtes sur chaque base, dans une transaction annulée ensuite (`PRAGMA query_only`).
+3. **Réduction** de la base trouvée par *delta debugging* (ddmin) : on retire des paquets de lignes tant que la différence subsiste, puis on rend aux cellules modifiées leur valeur d'origine quand c'est possible.
+
+Règles d'équité (une base que l'énoncé exclut ne prouve rien) : le schéma est respecté (clés, `UNIQUE`, `NOT NULL`, `CHECK`) ; les clés étrangères, déclarées ou devinées d'après les noms et les données, ne pointent jamais dans le vide ; une colonne de texte dont toutes les valeurs diffèrent (un nom) le reste, on ne fabrique pas d'homonymes ; le résultat attendu ne doit être ni vide ni ambigu (pas d'ex æquo dans le tri de la référence, vérifié en triant dans les deux sens) ; un `NULL` placé dans une colonne qui n'en contenait pas ne donne qu'un avertissement.
+
+Effet sur `POST /api/challenges/:id/attempt` : la réponse porte `counterexample` (tables réduites, cellules modifiées, résultat attendu et obtenu, nombre de bases essayées) et `refused`. Réglage par défi, `settings.counterexample` (formulaire « Créer un défi ») : `strict` (par défaut, la réponse est refusée), `warn` (acceptée, contre-exemple montré), `off`. La variable d'environnement `COUNTEREXAMPLE_MODE=warn|off` plafonne ce réglage pour tout le site sans redéployer. `POST …/explain` et `…/tutor` acceptent `counterexample: true` pour rejouer la visualisation, et le tuteur, sur la base réduite.
+
+Limites : la chasse ne s'applique qu'à la page d'un défi (pas à l'arène, aux duels ni aux examens) ; ne rien trouver n'est pas une preuve ; les jeux de données avec déclencheurs, colonnes calculées ou tables virtuelles ne sont pas chassés.
+
+### Arène à partir d'un schéma (`generator.ts`, `arenaGen.ts`)
+
+L'enseignant photographie un schéma (ou le décrit en texte) ; la plateforme en tire une base, des données et des défis, et ouvre une arène dessus. Le modèle de langage n'est jamais cru sur parole :
+
+- **schéma** : lu par le modèle (image ou texte), puis renommé, borné et validé par le serveur (6 tables, 10 colonnes, noms sans accent ni mot réservé, une clé primaire par table, clés étrangères vérifiées) ;
+- **données** : les lignes proposées sont filtrées (types, clés primaires, clés étrangères en cascade) et le script SQL est écrit par le serveur ;
+- **défis** : chaque requête de référence est exécutée ; le défi n'est gardé que si elle tourne, renvoie un résultat exploitable, se laisse visualiser pas à pas et trie sans ex æquo. Les défis refusés repartent une fois au modèle avec la raison du refus.
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/arena/generate/info` | L'IA est-elle activée sur ce serveur ? |
+| `POST /api/arena/generate` | `image` (data URL JPEG, PNG ou WebP, 4 Mo au plus) ou `text`, `count` (2 à 6). Réponse en flux : une ligne par étape, puis la séance. 12 générations par heure et par enseignant. |
+| `POST /api/arena/generated` | Séance relue par l'enseignant (`tables`, `challenges`, `timeLimitSec`) : tout est revérifié, les défis sont enregistrés en **brouillon** (hors catalogue) et la salle est ouverte. |
+| `POST` · `GET /api/arena/generate/photo` | Boîte de dépôt : la photo prise sur le téléphone (même compte) arrive sur l'écran où la génération démarre. En mémoire, dix minutes, remise une seule fois. |
+
+Il faut une clé d'IA (`GEMINI_API_KEY` ou `ANTHROPIC_API_KEY`) ; sans elle, l'écran le dit. Le palier gratuit de Gemini est irrégulier (modèle « surchargé », réponse lente) : la génération refait deux essais, et `llm.ts` passe à un modèle de remplacement quand le premier répond 503, 429 ou 404, ou tarde trop (`GEMINI_FALLBACK_MODELS`, voir `.env.example`). Essai réel du 07/12/2026 : photo d'un modèle entité-association manuscrit, quatre tables lues sans erreur, séance de cinq défis vérifiés prête en 10 à 15 s quand le fournisseur répond. Le navigateur réduit la photo à 1 800 px avant l'envoi. En production, nginx doit laisser passer ce corps de requête : voir le bloc `location /api/arena/generate` de `deploy/nginx/levelupjv.conf`.
+
+### Duels commentés (`commentary.ts`, routes dans `duels.ts`)
+
+Un enseignant projette un duel (`Arène` › « Duels en direct » › « Commenter en direct ») : les deux requêtes s'écrivent à l'écran et un commentaire est dit à voix haute par le navigateur (synthèse vocale, à activer par un clic).
+
+- Le commentaire part de **faits** établis par la plateforme : clause qui apparaît dans un brouillon, verdict d'une exécution ou d'une soumission (avec l'étape où la requête s'écarte de la solution, calculée par `sqlsteps.ts`), temps restant, fin du duel.
+- Le modèle de langage met ces faits en voix (une ou deux phrases, 8 s au plus) ; sans clé, en cas d'erreur ou de réponse douteuse, une phrase toute prête dit le même fait. Il ne reçoit ni la solution ni le texte tapé par les joueurs (seulement la liste des clauses présentes).
+- « Commentaire discret » : l'étape fautive n'est plus dite (les joueurs entendent le commentaire).
+- Les brouillons ne sont envoyés par le navigateur des joueurs que pendant qu'un enseignant regarde (badge « Suivi en direct »), et ne sont gardés qu'en mémoire.
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/duels/live` | Enseignant : duels en cours ou en attente |
+| `GET /api/duels/:id/spectate?discreet=1` | Enseignant : état du duel, brouillons, commentaire ; relue chaque seconde, c'est elle qui fait avancer le commentaire |
+| `POST /api/duels/:id/draft` | Joueur : brouillon en cours (ignoré si personne ne regarde) |
 
 ## 7. Conventions
 

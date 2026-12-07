@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, Lock, Sparkles, Star, XCircle } from 'lucide-r
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import CodeEditor, { languageForSubject } from '../components/CodeEditor';
+import CounterexamplePanel, { type Counterexample } from '../components/CounterexamplePanel';
 import PageState from '../components/PageState';
 import SubjectLogo from '../components/SubjectLogo';
 import CourseDrawer from '../components/CourseDrawer';
@@ -49,6 +50,10 @@ interface AttemptResponse {
   pointsAwarded: number;
   /** Coût des indices utilisés, déduit du gain à la première réussite. */
   hintCost?: number;
+  /** Base où la requête se trompe alors qu'elle passe sur le jeu de données du défi. */
+  counterexample?: Counterexample | null;
+  /** La réponse a été refusée à cause de ce contre-exemple. */
+  refused?: boolean;
 }
 
 type Outcome =
@@ -90,8 +95,9 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
   const [solved, setSolved] = useState(challenge.solved);
   const [seconds, setSeconds] = useState(0);
   const [problem, setProblem] = useState('');
-  const [viz, setViz] = useState<(VizResult & { id: number; query: string }) | null>(null);
+  const [viz, setViz] = useState<(VizResult & { id: number; query: string; counter: boolean }) | null>(null);
   const [courseView, setCourseView] = useState<{ course: CourseRef; page: number } | null>(null);
+  const [validated, setValidated] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -114,12 +120,13 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
     }
   };
 
-  const visualize = async () => {
+  /** Visualisation pas à pas, sur le jeu de données du défi ou (`counter`) sur le contre-exemple de la dernière validation. */
+  const visualize = async (counter = false) => {
     setBusy(true);
     setProblem('');
     try {
-      const result = await api<VizResult>(`/challenges/${challenge.id}/explain`, { body: { query } });
-      setViz({ ...result, id: Date.now(), query });
+      const result = await api<VizResult>(`/challenges/${challenge.id}/explain`, { body: counter ? { query: validated, counterexample: true } : { query } });
+      setViz({ ...result, id: Date.now(), query: counter ? validated : query, counter });
     } catch (e) {
       fail(e);
     } finally {
@@ -132,6 +139,7 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
     setProblem('');
     try {
       const res = await api<AttemptResponse>(`/challenges/${challenge.id}/attempt`, { body: { answer: query } });
+      setValidated(query); // le contre-exemple éventuel porte sur cette requête, même si l'éditeur change ensuite
       setOutcome({ kind: 'attempt', ...res });
       if (res.status === 'PASSED') {
         sfx.success();
@@ -175,7 +183,8 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
   const tone = passed || runMatches ? 'green' : outcome.kind === 'attempt' || (outcome.kind === 'run' && outcome.result.error) ? 'red' : 'navy';
   const toneBorder = { green: 'border-green-600', red: 'border-red-600', navy: 'border-navy' }[tone];
   const toneHeader = { green: 'bg-green-600', red: 'bg-red-600', navy: 'bg-navy' }[tone];
-  const comparison = outcome.kind === 'attempt' && outcome.expected && outcome.obtained ? outcome : null;
+  // Réponse refusée à cause d'un contre-exemple : les deux résultats sont identiques sur le jeu de données, inutile de les comparer.
+  const comparison = outcome.kind === 'attempt' && outcome.expected && outcome.obtained && !outcome.refused ? outcome : null;
 
   return (
     <div className="space-y-5">
@@ -275,7 +284,7 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
                 <button onClick={run} disabled={busy || !challenge.gradable} className={buttonOutline}>
                   Exécuter
                 </button>
-                <button onClick={visualize} disabled={busy || !challenge.gradable} className={buttonOutline}>
+                <button onClick={() => void visualize()} disabled={busy || !challenge.gradable} className={buttonOutline}>
                   <Sparkles className="h-4 w-4" /> Visualiser
                 </button>
                 <button onClick={validate} disabled={busy || !challenge.gradable} className={buttonBrand}>
@@ -292,7 +301,7 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
               result={viz}
               onClose={() => setViz(null)}
               onAskTutor={async () => {
-                const res = await api<{ tutor: TutorReply | null; course: CourseRef | null }>(`/challenges/${challenge.id}/tutor`, { body: { query: viz.query } });
+                const res = await api<{ tutor: TutorReply | null; course: CourseRef | null }>(`/challenges/${challenge.id}/tutor`, { body: { query: viz.query, ...(viz.counter ? { counterexample: true } : {}) } });
                 return res.tutor && { ...res.tutor, course: res.course };
               }}
               onOpenCourse={(course, page) => setCourseView({ course, page })}
@@ -340,6 +349,14 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
                 </p>
               ) : (
                 <Alert tone="red">{outcome.message}</Alert>
+              )}
+              {outcome.counterexample && (
+                <CounterexamplePanel
+                  counter={outcome.counterexample}
+                  refused={Boolean(outcome.refused)}
+                  busy={busy}
+                  onReplay={() => void visualize(true)}
+                />
               )}
               {comparison && (
                 <div className="grid gap-4 sm:grid-cols-2">

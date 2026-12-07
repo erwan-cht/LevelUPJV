@@ -45,6 +45,8 @@ export interface VizResult {
   divergeAt?: number | null;
   divergeNote?: string;
   expectedStep?: VizStep;
+  /** Les étapes sont rejouées sur un contre-exemple (base réduite), pas sur le jeu de données du défi. */
+  onCounterexample?: boolean;
 }
 
 /** Cours à relire pour l'étape fautive. */
@@ -275,7 +277,7 @@ export default function SqlVisualizer({
 
   const header = (
     <div className="flex items-center justify-between bg-navy px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white">
-      <span>Visualisation de l’exécution</span>
+      <span>Visualisation de l’exécution{result.onCounterexample && ' · base du contre-exemple'}</span>
       <button onClick={onClose} aria-label="Fermer la visualisation" className="rounded p-0.5 hover:bg-white/20">
         <X className="h-4 w-4" />
       </button>
@@ -408,7 +410,7 @@ export default function SqlVisualizer({
         {isDiverge && (
           <div role="status" className="viz-row rounded-lg border-2 border-brand bg-brand-light p-3">
             <p className="flex items-center gap-2 text-sm font-semibold text-navy">
-              <Flag className="h-4 w-4 text-brand" /> C’est ici que ta requête s’écarte du résultat attendu
+              <Flag className="h-4 w-4 text-brand" /> {result.onCounterexample ? 'Sur cette base, c’est ici que ta requête s’écarte du résultat attendu' : 'C’est ici que ta requête s’écarte du résultat attendu'}
             </p>
             {result.divergeNote && <p className="mt-1 text-sm">{result.divergeNote}</p>}
             {expected && (

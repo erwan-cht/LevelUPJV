@@ -100,8 +100,10 @@ body {
     transform: translateY(-6px);
   }
 }
+/* « backwards » et non « both » : une animation de transform encore appliquée après sa fin enfermerait les écrans plein
+   cadre (arène, duel commenté, en position fixed) dans la colonne de la page, sous le menu. */
 .fx-page-in {
-  animation: fx-page-in 0.32s var(--ease-out) both;
+  animation: fx-page-in 0.32s var(--ease-out) backwards;
 }
 .fx-float-up {
   animation: fx-float-up 1.8s ease-out forwards;

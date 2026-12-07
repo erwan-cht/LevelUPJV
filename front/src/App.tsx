@@ -4,10 +4,13 @@ import Comptes from './pages/admin/Comptes';
 import Contenus from './pages/admin/Contenus';
 import Promotions from './pages/admin/Promotions';
 import Referentiel from './pages/admin/Referentiel';
+import ArenaGenerator from './arena/ArenaGenerator';
 import ArenaHost from './arena/ArenaHost';
 import ArenaJoin from './arena/ArenaJoin';
 import ArenaLauncher from './arena/ArenaLauncher';
+import ArenaPhoto from './arena/ArenaPhoto';
 import ArenaPlay from './arena/ArenaPlay';
+import DuelCast from './arena/DuelCast';
 import Assistant from './pages/Assistant';
 import Classement from './pages/Classement';
 import ArbreCompetences from './pages/Competences';
@@ -62,6 +65,9 @@ export default function App() {
         <Route index element={<MesPromos />} />
         <Route path="challenges" element={<CreerDefi />} />
         <Route path="arene" element={<ArenaLauncher />} />
+        <Route path="arene/generer" element={<ArenaGenerator />} />
+        <Route path="arene/photo" element={<ArenaPhoto />} />
+        <Route path="arene/duel/:id" element={<DuelCast />} />
         <Route path="arene/:code" element={<ArenaHost />} />
         <Route path="examens" element={<Examens />} />
         <Route path="examens/:code" element={<ExamenSuivi />} />

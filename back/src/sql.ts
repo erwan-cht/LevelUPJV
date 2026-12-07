@@ -10,7 +10,8 @@ export interface RunResult extends Table {
   error?: string;
 }
 
-const cell = (v: unknown): string => {
+/** Valeur SQL affichée : NULL en toutes lettres, nombres arrondis à 6 décimales (les flottants ne font pas échouer une comparaison). */
+export const cell = (v: unknown): string => {
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6);
   return String(v);

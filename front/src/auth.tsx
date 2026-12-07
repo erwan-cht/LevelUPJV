@@ -21,11 +21,15 @@ export const forgetNext = () => {
     /* rien à faire */
   }
 };
-/** Où aller après la connexion : la page demandée (étudiants, adresses internes seulement), sinon l'accueil du rôle. */
+/**
+ * Où aller après la connexion : la page demandée (adresses internes seulement ; pour un enseignant, une page de son espace),
+ * sinon l'accueil du rôle.
+ */
 export const landingFor = (role: Role) => {
   try {
     const next = sessionStorage.getItem(NEXT_KEY);
     if (role === 'etudiant' && next && next.startsWith('/') && !next.startsWith('//')) return next;
+    if (role === 'enseignant' && next && next.startsWith('/enseignant/')) return next;
   } catch {
     /* ignoré */
   }

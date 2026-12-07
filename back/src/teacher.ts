@@ -315,6 +315,8 @@ teacherRouter.post('/challenges', async (req, res) => {
   const hints = (raw.hints ?? {}) as Record<string, unknown>;
   const settings = {
     orderMatters: bool(raw.orderMatters, false),
+    // Chasse au contre-exemple : refuser une requête qui passe par chance (strict), seulement prévenir (warn), ou ne rien chercher (off).
+    counterexample: raw.counterexample === 'warn' || raw.counterexample === 'off' ? raw.counterexample : 'strict',
     maxAttempts: raw.maxAttempts === null ? null : Math.min(50, Math.max(1, num(raw.maxAttempts, 5))),
     variant: bool(raw.variant, false),
     similarity: bool(raw.similarity, false),
