@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Settings, User as UserIcon } from 'lucide-react';
+import { Check, Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api';
 import PageState from '../components/PageState';
@@ -7,6 +7,7 @@ import { formatLongDate } from '../format';
 import { subjectStyles } from '../subjects';
 import type { ApiUser, Competence, HistoryEntry } from '../types';
 import BadgeIcon from '../components/BadgeIcon';
+import UserAvatar from '../components/UserAvatar';
 import { Breadcrumb, Card, CardTitle, ProgressBar, buttonOutline, formatNumber } from '../components/ui';
 
 type Tab = 'apercu' | 'badges' | 'historique' | 'competences';
@@ -50,9 +51,10 @@ function ProfilContent({ data }: { data: ProfileData }) {
       <Breadcrumb items={[{ label: 'Accueil', to: '/' }, { label: 'Mon profil' }]} />
 
       <section className="flex flex-col gap-6 rounded-lg bg-navy p-6 text-white md:flex-row md:items-center">
-        <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15">
-          {user.avatarUrl ? <img src={user.avatarUrl} alt="Ta photo de profil" className="h-full w-full object-cover" /> : <UserIcon className="h-12 w-12" />}
-        </span>
+        <div className="flex shrink-0 flex-col items-center gap-2">
+          <UserAvatar avatarUrl={user.avatarUrl} character={user.character} showCharacter={user.showCharacter} className="h-24 w-24" background="bg-white/15" alt="Ton avatar" />
+          <Link to="/personnage" className="text-[11px] font-semibold text-brand hover:underline">Personnaliser</Link>
+        </div>
 
         <div className="flex-1">
           <h1 className="text-2xl font-bold">{user.firstName} {user.lastName}</h1>

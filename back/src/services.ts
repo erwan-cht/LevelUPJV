@@ -1,3 +1,4 @@
+import { effectiveSelection } from './cosmeticsCatalog.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { prisma } from './db.js';
 import {
@@ -94,6 +95,9 @@ export async function userSummary(u: UserRow) {
     lastName: u.lastName,
     initials: initials(u.firstName, u.lastName),
     avatarUrl: u.avatarUrl,
+    // Personnage : affiché à la place de l'icône (ou de la photo si showCharacter)
+    character: effectiveSelection({ skin: u.skinId, hat: u.hatId, outfit: u.outfitId, background: u.backgroundId }),
+    showCharacter: u.showCharacter,
     settings: { showInRanking: u.showInRanking, acceptDuels: u.acceptDuels },
     shortName: `${u.firstName[0]}. ${u.lastName}`,
     email: u.email,

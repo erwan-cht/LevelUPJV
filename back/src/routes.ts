@@ -20,6 +20,7 @@ import { tutor } from './tutor.js';
 import { chatRouter } from './chat.js';
 import { defaultCourse, pagesForStep } from './courses.js';
 import { duelsRouter } from './duels.js';
+import { cosmeticsRouter } from './cosmetics.js';
 import { profileRouter } from './profile.js';
 import { quizRouter } from './quiz.js';
 import { skillsRouter } from './skills.js';
@@ -532,6 +533,7 @@ api.post('/challenges/:id/favorite', requireAuth('STUDENT'), async (req, res) =>
 // ───────────── Autres espaces ─────────────
 
 api.use(profileRouter);
+api.use(cosmeticsRouter);
 api.use(duelsRouter);
 api.use(chatRouter);
 api.use(quizRouter);

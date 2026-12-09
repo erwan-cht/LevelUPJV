@@ -7,6 +7,9 @@ export interface User {
   firstName: string;
   initials: string;
   avatarUrl?: string | null;
+  /** Personnage choisi (skin, chapeau, tenue) et s'il remplace la photo. */
+  character?: { skin: string; hat: string; outfit: string; background?: string };
+  showCharacter?: boolean;
   formation: string;
   league: string;
   level: number;

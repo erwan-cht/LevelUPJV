@@ -21,6 +21,7 @@ import Examen, { ExamenCode } from './pages/Examen';
 import MotDePasse from './pages/MotDePasse';
 import MotDePasseOublie from './pages/MotDePasseOublie';
 import Parametres from './pages/Parametres';
+import Personnage from './pages/Personnage';
 import Profil from './pages/Profil';
 import Quiz from './pages/Quiz';
 import Succes from './pages/Succes';
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="arene/:code" element={<ArenaPlay />} />
         <Route path="competences" element={<ArbreCompetences />} />
         <Route path="profil" element={<Profil />} />
+        <Route path="personnage" element={<Personnage />} />
         <Route path="succes" element={<Succes />} />
         <Route path="parametres" element={<Parametres />} />
         <Route path="parametres/mot-de-passe" element={<MotDePasse />} />

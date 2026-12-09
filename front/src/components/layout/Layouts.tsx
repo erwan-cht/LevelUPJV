@@ -8,6 +8,7 @@ import AnimatedPoints from '../../fx/AnimatedPoints';
 import Header, { studentNav, type NavItem } from '../Header';
 import Footer from './Footer';
 import NotificationBell from '../NotificationBell';
+import UserAvatar from '../UserAvatar';
 
 /** Cadre commun : en-tête, contenu de la page, pied de page. */
 function Shell({ header, children }: { header: ReactNode; children: ReactNode }) {
@@ -28,7 +29,7 @@ function Shell({ header, children }: { header: ReactNode; children: ReactNode })
 function StudentShell() {
   const { me } = useMe();
   return (
-    <Shell header={<Header links={studentNav} chip={me ? <AnimatedPoints value={me.points} /> : '… pts'} profilePath="/profil" settingsPath="/parametres" avatarUrl={me?.avatarUrl} extra={<NotificationBell />} />}>
+    <Shell header={<Header links={studentNav} chip={me ? <AnimatedPoints value={me.points} /> : '… pts'} profilePath="/profil" settingsPath="/parametres" characterPath="/personnage" avatar={me && <UserAvatar avatarUrl={me.avatarUrl} character={me.character} showCharacter={me.showCharacter} className="h-full w-full" background="bg-transparent" />} extra={<NotificationBell />} />}>
       <Outlet />
     </Shell>
   );

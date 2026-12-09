@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bot, ChevronDown, Code2, Network, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, ChevronDown, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import SoundToggle from '../fx/SoundToggle';
@@ -116,11 +116,15 @@ interface HeaderProps {
   settingsPath?: string;
   /** Photo de profil ; sans photo, une icône est affichée. */
   avatarUrl?: string | null;
+  /** Avatar complet (photo ou personnage) ; remplace avatarUrl quand il est fourni. */
+  avatar?: React.ReactNode;
+  /** Page de personnalisation du personnage (étudiant). */
+  characterPath?: string;
   /** Élément affiché avant le compteur (par exemple la cloche de notifications). */
   extra?: React.ReactNode;
 }
 
-export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, extra }: HeaderProps) {
+export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, avatar, characterPath, extra }: HeaderProps) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const { logout } = useAuth();
@@ -168,7 +172,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
             onClick={() => setMenu((m) => !m)}
           >
             <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-navy text-white">
-              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <User className="h-5 w-5" />}
+              {avatar ?? (avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <User className="h-5 w-5" />)}
             </span>
             <ChevronDown className="h-4 w-4" />
           </button>
@@ -177,6 +181,11 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
               {profilePath && (
                 <Link to={profilePath} onClick={() => setMenu(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
                   <User className="h-4 w-4" /> Mon profil
+                </Link>
+              )}
+              {characterPath && (
+                <Link to={characterPath} onClick={() => setMenu(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
+                  <Shirt className="h-4 w-4" /> Mon personnage
                 </Link>
               )}
               {settingsPath && (

@@ -109,17 +109,23 @@ model Group {
 }
 
 model User {
-  id           Int     @id @default(autoincrement())
-  email        String  @unique
-  passwordHash String
-  role         Role    @default(STUDENT)
-  firstName    String
-  lastName     String
-  pseudo       String  @unique
-  avatarUrl    String?
-  groupId      Int?
-  group        Group?  @relation("GroupMembers", fields: [groupId], references: [id], onDelete: SetNull)
-  taughtGroups Group[] @relation("TeacherGroups")
+  id            Int     @id @default(autoincrement())
+  email         String  @unique
+  passwordHash  String
+  role          Role    @default(STUDENT)
+  firstName     String
+  lastName      String
+  pseudo        String  @unique
+  avatarUrl     String?
+  // Personnage (cosmétiques) : identifiants du catalogue back/src/cosmetics.ts
+  skinId        String  @default("skin-classique")
+  hatId         String  @default("hat-aucun")
+  outfitId      String  @default("outfit-tshirt")
+  backgroundId  String  @default("bg-gris")
+  showCharacter Boolean @default(false) // true : le personnage remplace la photo de profil
+  groupId       Int?
+  group         Group?  @relation("GroupMembers", fields: [groupId], references: [id], onDelete: SetNull)
+  taughtGroups  Group[] @relation("TeacherGroups")
 
   // Valeurs mises en cache (mises à jour avec PointEvent, dans une même transaction).
   // Le niveau, la ligue et le rang se calculent à partir de xp / points : on ne les stocke pas.

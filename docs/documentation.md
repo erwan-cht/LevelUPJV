@@ -97,6 +97,7 @@ front/src/
 | `/duels/:id` | `DuelLive.tsx` | Étudiant |
 | `/profil` | `Profil.tsx` | Étudiant |
 | `/succes` | `Succes.tsx` | Étudiant |
+| `/personnage` | `Personnage.tsx` (skin, chapeau/casque, tenue, fond) | Étudiant |
 | `/parametres` | `Parametres.tsx` | Étudiant |
 | `/parametres/mot-de-passe` | `MotDePasse.tsx` | Étudiant |
 | `/enseignant` | `teacher/MesPromos.tsx` | Enseignant |
@@ -232,7 +233,8 @@ Serveur Express (`server.ts`) qui lit et écrit dans PostgreSQL via Prisma. Tout
 |---|---|
 | `POST /api/auth/login` | Connexion (`identifiant` : e-mail ou partie avant `@`, `password`). Refuse les comptes suspendus ou en attente. |
 | `POST /api/auth/forgot` | Mot de passe oublié (public) : met une demande en attente pour les administrateurs. Même réponse que le compte existe ou non ; une seule demande en attente par compte ; 60 demandes par tranche de 10 minutes pour tout le site. |
-| `GET /api/me` | Utilisateur connecté : niveau, XP, points, ligue, rang et évolution |
+| `GET /api/me` | Utilisateur connecté : niveau, XP, points, ligue, rang et évolution, personnage choisi |
+| `GET /api/cosmetics` · `PUT /api/cosmetics` | Personnage (`cosmetics.ts`) : catalogue avec ce qui est débloqué, puis enregistrement du choix (`skin`, `hat`, `outfit`, `background`, `showCharacter`). Un objet verrouillé, inconnu ou de la mauvaise catégorie est refusé (400). |
 | `GET /api/dashboard` | Tableau de bord : défis, classements, activité 7 jours, badges, objectifs, série, camarades en ligne |
 | `GET /api/ranking?scope=promo` ou `groupe` | Classement, ligues, points des 6 dernières semaines |
 | `GET /api/challenges` · `GET /api/challenges/:id` | Catalogue (état, favoris, recommandations) · détail (la solution n'est jamais envoyée) |
@@ -274,6 +276,15 @@ Serveur Express (`server.ts`) qui lit et écrit dans PostgreSQL via Prisma. Tout
 - un duel dure 10 minutes ; le premier à obtenir le résultat attendu gagne 60 points (duel classé). Au bout du chrono, celui qui a le plus avancé l'emporte ; à égalité, personne ne gagne.
 
 **Configuration :** variables dans `back/.env` (`DATABASE_URL`, `JWT_SECRET`, `PORT`), voir `.env.example`.
+
+## 6 quater. Personnage (cosmétiques)
+
+Chaque étudiant a un personnage, façon Kahoot : un **skin** (la base), un **chapeau ou casque**, une **tenue** et un **fond** (couleur, puis designs), choisis sur `/personnage` (menu du compte → « Mon personnage »). Il s'affiche dans l'en-tête, sur l'accueil et sur le profil. Une photo de profil, si elle existe, reste affichée tant que l'étudiant ne choisit pas « Afficher mon personnage à la place de ma photo ».
+
+- **Catalogue** : `back/src/cosmeticsCatalog.ts` (sans accès à la base, testé dans `test/cosmetics.test.ts`). Chaque objet a un identifiant, une catégorie, un nom et une condition de déblocage : libre, niveau minimum, ou badge à gagner. Les nouveaux objets se débloquent surtout par niveau ou par badge.
+- **Base** : 5 colonnes sur `User` (`skinId`, `hatId`, `outfitId`, `backgroundId`, `showCharacter`). Les identifiants sont enregistrés tels quels : ne jamais renommer un objet déjà en ligne.
+- **Apparence** : `front/src/components/Character.tsx` empile quatre couches (fond, tenue, skin, chapeau). Les dessins actuels sont **provisoires** (SVG). Pour utiliser les vrais designs, déposer une image transparente par objet dans `front/public/cosmetics/` et l'ajouter à `IMAGE_LAYERS` (marche à suivre et identifiants dans `front/public/cosmetics/README.md`).
+- **Pas de dépense de points** : les objets se débloquent par le niveau ou les badges, pour ne pas faire baisser le classement.
 
 ## 7. Conventions
 
