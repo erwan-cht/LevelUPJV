@@ -2,17 +2,30 @@
 
 @theme {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  /* Chiffres (points, tests, rangs) : lus comme la sortie d'un lanceur de tests */
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-navy: #26314f;
   --color-navy-light: #3a4767;
   --color-brand: #ef8a0e;
   --color-brand-light: #fdf0dc;
+  /* Orange foncé pour le texte et les liens sur fond clair (contraste 5,9:1 sur blanc) */
+  --color-brand-ink: #9a5200;
+  --color-brand-hover: #f39a2a;
   --color-page: #f5f6f8;
   --color-panel: #ebeef3;
   --color-muted: #6b7385;
+  /* Une seule courbe pour toutes les transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
   @apply bg-page text-navy antialiased;
+}
+
+/* Anneau de focus visible pour la navigation au clavier, dans la couleur de la marque */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 /* Visualisation de l'exécution SQL : apparition progressive des lignes (fill-mode « backwards » :
@@ -69,14 +82,11 @@ body {
   }
 }
 @keyframes fx-pop-in {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(0.7) translateY(20px);
+    transform: scale(0.96) translateY(12px);
   }
-  60% {
-    transform: scale(1.04);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
@@ -90,17 +100,19 @@ body {
     transform: translateY(-6px);
   }
 }
+/* « backwards » et non « both » : une animation de transform encore appliquée après sa fin enfermerait les écrans plein
+   cadre (arène, duel commenté, en position fixed) dans la colonne de la page, sous le menu. */
 .fx-page-in {
-  animation: fx-page-in 0.28s ease-out both;
+  animation: fx-page-in 0.32s var(--ease-out) backwards;
 }
 .fx-float-up {
   animation: fx-float-up 1.8s ease-out forwards;
 }
 .fx-fade-in {
-  animation: fx-fade-in 0.25s ease-out both;
+  animation: fx-fade-in 0.2s var(--ease-out) both;
 }
 .fx-pop-in {
-  animation: fx-pop-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: fx-pop-in 0.4s var(--ease-out) both;
 }
 .fx-bob {
   animation: fx-bob 2.4s ease-in-out infinite;

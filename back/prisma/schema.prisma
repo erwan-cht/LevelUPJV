@@ -165,6 +165,7 @@ model User {
   examSeats         ExamParticipant[]
   examAnswers       ExamAnswer[]
   examEvents        ExamEvent[]
+  examKeylogs       ExamKeylog[]
   referentOf        Promotion[]            @relation("PromotionReferent")
   assignments       Assignment[]
   auditEntries      AuditLog[]
@@ -507,6 +508,7 @@ model ExamSession {
   participants ExamParticipant[]
   answers      ExamAnswer[]
   events       ExamEvent[]
+  keylogs      ExamKeylog[]
 
   @@index([hostId, createdAt])
 }
@@ -564,4 +566,26 @@ model ExamEvent {
   createdAt DateTime    @default(now())
 
   @@index([examId, createdAt])
+}
+
+// Journal de frappe d'une copie : chaque lot contient, dans l'ordre, les modifications apportées au texte d'une réponse
+// (frappe, collage, suppression), de quoi rejouer son écriture. Les étudiants en sont informés à l'entrée de l'examen, et
+// les lots sont purgés quelques mois après (KEYLOG_RETENTION_DAYS).
+model ExamKeylog {
+  id          Int         @id @default(autoincrement())
+  examId      Int
+  userId      Int
+  challengeId Int
+  exam        ExamSession @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batchId     String // identifiant du lot choisi par le navigateur : un renvoi après une coupure n'est pas compté deux fois
+  firstAt     DateTime // heure de la première modification du lot (ordre de relecture)
+  events      Json // [[heure en ms, début, fin, texte inséré, type], …]
+  eventCount  Int         @default(0)
+  pasteCount  Int         @default(0) // collages notables du lot (pour le résumé de la salle, sans relire les événements)
+  pasteMax    Int         @default(0) // taille du plus gros collage du lot
+  createdAt   DateTime    @default(now())
+
+  @@unique([examId, userId, batchId])
+  @@index([examId, userId, challengeId, firstAt])
 }

@@ -90,7 +90,7 @@ export default function NotificationBell() {
       >
         <Bell className="h-5 w-5" />
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 font-mono text-[10px] font-medium text-white">
             {count > 9 ? '9+' : count}
           </span>
         )}
@@ -98,7 +98,7 @@ export default function NotificationBell() {
 
       {open && (
         <div className="absolute right-0 top-11 z-30 w-80 overflow-hidden rounded-md border border-slate-200 bg-white text-sm shadow-lg">
-          <p className="border-b border-slate-100 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">Notifications</p>
+          <p className="border-b border-slate-100 px-3 py-2 text-xs font-medium text-muted">Notifications</p>
           {error && (
             <p role="alert" className="border-b border-slate-100 bg-red-50 px-3 py-2 text-xs text-red-800">
               {error}
@@ -151,7 +151,7 @@ function Row({ n }: { n: Notification }) {
   const Icon = icons[n.kind];
   return (
     <span className="flex items-start gap-3">
-      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${n.urgent ? 'bg-brand-light text-brand' : 'bg-slate-100 text-muted'}`}>
+      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${n.urgent ? 'bg-brand-light text-brand-ink' : 'bg-slate-100 text-muted'}`}>
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">

@@ -21,6 +21,7 @@ import {
   leaveReason,
   sortSeats,
 } from './examLogic.js';
+import { analyse, batchSummary, cleanEvents, flagsOf, type KeyEvent } from './examReplay.js';
 import { describeTables, judge, runQuery } from './sql.js';
 
 export const examRouter = Router();
@@ -357,9 +358,14 @@ examRouter.post('/exams/join', studentOnly, async (req, res) => {
   // Rejoindre à nouveau (après un rechargement) ne remet pas à zéro un blocage.
   const existing = await prisma.examParticipant.findUnique({ where: { examId_userId: { examId: s.id, userId } } });
   if (!existing) {
-    await prisma.examParticipant.create({ data: { examId: s.id, userId } });
-    await log(s.id, userId, 'JOIN');
-    broadcast(s.joinCode);
+    try {
+      await prisma.examParticipant.create({ data: { examId: s.id, userId } });
+      await log(s.id, userId, 'JOIN');
+      broadcast(s.joinCode);
+    } catch (e) {
+      // Deux entrées au même instant (double clic, page ouverte deux fois) : l'étudiant est déjà inscrit, ce n'est pas une erreur.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+    }
   }
   res.json({ code: s.joinCode });
 });
@@ -468,6 +474,112 @@ examRouter.post('/exams/:code/submit', studentOnly, async (req, res) => {
   broadcast(s.joinCode);
   res.json({ ok: true });
 });
+
+// ───────────── Journal de frappe et rejeu des copies ─────────────
+// Le navigateur de l'étudiant envoie, par lots, chaque modification du texte de ses réponses. L'enseignant peut ensuite
+// rejouer l'écriture d'une copie et voir ce qui est arrivé d'un bloc (examReplay.ts). Les étudiants en sont informés à
+// l'entrée de l'examen ; les lots sont effacés au bout de KEYLOG_RETENTION_DAYS jours (90 par défaut).
+
+const KEYLOG_CAP = 60_000; // événements gardés par étudiant et par examen
+const KEYLOG_LATE_MS = 120_000; // un dernier lot peut arriver juste après la fin de l'examen
+
+examRouter.post('/exams/:code/keys', studentOnly, async (req, res) => {
+  const found = await mySeat(req, res);
+  if (!found) return;
+  const { s, seat } = found;
+  // Accepté même si la copie vient d'être bloquée ou rendue : ce qui a été tapé juste avant doit pouvoir arriver.
+  const late = s.finishedAt ? Date.now() - s.finishedAt.getTime() : Infinity;
+  if (s.status === 'LOBBY' || (s.status === 'FINISHED' && late > KEYLOG_LATE_MS)) {
+    res.json({ stored: 0 });
+    return;
+  }
+  const inExam = new Set(s.challenges.map((c) => c.challengeId));
+  const batches: unknown[] = Array.isArray(req.body?.batches) ? req.body.batches.slice(0, 20) : [];
+  const used = (await prisma.examKeylog.aggregate({ where: { examId: s.id, userId: seat.userId }, _sum: { eventCount: true } }))._sum.eventCount ?? 0;
+  let room = KEYLOG_CAP - used;
+  let stored = 0;
+  for (const raw of batches) {
+    const b = (raw ?? {}) as { challengeId?: unknown; batchId?: unknown; events?: unknown };
+    const challengeId = Number(b.challengeId);
+    const batchId = String(b.batchId ?? '');
+    if (!inExam.has(challengeId) || !/^[A-Za-z0-9_-]{6,40}$/.test(batchId)) continue;
+    const events = cleanEvents(b.events, Date.now()).slice(0, Math.max(0, room));
+    if (!events.length) continue;
+    try {
+      await prisma.examKeylog.create({
+        data: { examId: s.id, userId: seat.userId, challengeId, batchId, firstAt: new Date(events[0][0]), events: JSON.parse(JSON.stringify(events)), ...batchSummary(events) },
+      });
+      room -= events.length;
+      stored += events.length;
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'P2002') throw e; // lot déjà reçu (renvoi après une coupure) : ignoré
+    }
+  }
+  res.json({ stored });
+});
+
+/** Résumé par étudiant pour le tableau de la salle : nombre de modifications, et insertions en bloc (sans relire les lots). */
+examRouter.get('/exams/:code/keylog', hostOnly, async (req, res) => {
+  const s = await myExam(req, res);
+  if (!s) return;
+  const rows = await prisma.examKeylog.groupBy({ by: ['userId'], where: { examId: s.id }, _sum: { eventCount: true, pasteCount: true }, _max: { pasteMax: true } });
+  res.json({ items: rows.map((r) => ({ userId: r.userId, events: r._sum.eventCount ?? 0, blocks: r._sum.pasteCount ?? 0, biggest: r._max.pasteMax ?? 0 })) });
+});
+
+/** Tout ce qu'il faut pour rejouer la copie d'un étudiant : les modifications de chaque réponse, leur analyse, les sorties de page. */
+examRouter.get('/exams/:code/seats/:userId/replay', hostOnly, async (req, res) => {
+  const s = await myExam(req, res);
+  if (!s) return;
+  const userId = Number(req.params.userId);
+  const seat = Number.isInteger(userId)
+    ? await prisma.examParticipant.findUnique({ where: { examId_userId: { examId: s.id, userId } }, include: { user: { select: { firstName: true, lastName: true } } } })
+    : null;
+  if (!seat) {
+    res.status(404).json({ error: 'Étudiant introuvable dans cet examen.' });
+    return;
+  }
+  const [challenges, answers, logs, marks] = await Promise.all([
+    prisma.examChallenge.findMany({ where: { examId: s.id }, orderBy: { position: 'asc' }, include: { challenge: { select: { id: true, title: true } } } }),
+    prisma.examAnswer.findMany({ where: { examId: s.id, userId } }),
+    // Les lots dans l'ordre où ils ont été écrits ; à l'intérieur d'un lot, les événements sont déjà dans l'ordre.
+    prisma.examKeylog.findMany({ where: { examId: s.id, userId }, orderBy: [{ firstAt: 'asc' }, { id: 'asc' }] }),
+    prisma.examEvent.findMany({ where: { examId: s.id, userId }, orderBy: { id: 'asc' } }),
+  ]);
+  res.json({
+    student: fullName(seat.user),
+    title: s.title,
+    code: s.joinCode,
+    startedAt: s.startedAt,
+    marks: marks.map((m) => ({ t: m.createdAt.getTime(), kind: m.kind, detail: m.detail })),
+    challenges: challenges.map((c) => {
+      const events = logs.filter((l) => l.challengeId === c.challengeId).flatMap((l) => l.events as unknown as KeyEvent[]);
+      const answer = answers.find((a) => a.challengeId === c.challengeId);
+      const { finalText: _finalText, ...stats } = analyse(events, answer?.answer ?? null);
+      return {
+        challengeId: c.challengeId,
+        title: c.challenge.title,
+        answer: answer?.answer ?? null,
+        correct: answer?.correct ?? null,
+        events,
+        stats,
+        flags: flagsOf({ ...stats, finalText: '' }, Boolean(answer)),
+      };
+    }),
+  });
+});
+
+/** Conservation limitée : les journaux de frappe sont effacés au bout de quelques mois, les copies et les notes restent. */
+const RETENTION_DAYS = Math.max(1, Number(process.env.KEYLOG_RETENTION_DAYS) || 90);
+async function purgeKeylogs() {
+  try {
+    const done = await prisma.examKeylog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - RETENTION_DAYS * 86_400_000) } } });
+    if (done.count) console.log(`Examen : ${done.count} lots de frappe de plus de ${RETENTION_DAYS} jours effacés.`);
+  } catch (e) {
+    console.error('Examen : purge des journaux de frappe impossible', e);
+  }
+}
+setTimeout(purgeKeylogs, 10_000).unref();
+setInterval(purgeKeylogs, 24 * 3_600_000).unref();
 
 // ───────────── Flux en direct ─────────────
 

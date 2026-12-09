@@ -44,6 +44,7 @@ function Form({ options }: { options: Options }) {
   const [setupSql, setSetupSql] = useState('');
   const [reference, setReference] = useState('');
   const [orderMatters, setOrderMatters] = useState(false);
+  const [counterexample, setCounterexample] = useState<'strict' | 'warn' | 'off'>('strict');
   const [variant, setVariant] = useState(true);
   const [similarity, setSimilarity] = useState(true);
   const [threshold, setThreshold] = useState(85);
@@ -103,6 +104,7 @@ function Form({ options }: { options: Options }) {
           ...(target.startsWith('g:') ? { groupId: Number(target.slice(2)) } : target.startsWith('p:') ? { promoId: Number(target.slice(2)) } : {}),
           settings: {
             orderMatters,
+            counterexample,
             maxAttempts: attempts === 'Illimitées' ? null : Number(attempts),
             variant,
             similarity,
@@ -194,13 +196,22 @@ function Form({ options }: { options: Options }) {
             {kind === 'sql' && (
               <Field label="Jeu de données (CREATE TABLE / INSERT)" hint="Le jeu de données est chargé dans une base jetable à chaque exécution. L’étudiant en voit les tables.">
                 <textarea className={`${inputClass} font-mono text-xs`} rows={6} value={setupSql} onChange={(e) => setSetupSql(e.target.value)} placeholder="CREATE TABLE …; INSERT INTO …;" />
-                <button type="button" onClick={() => setSetupSql(EXAMPLE_SETUP)} className="mt-1 text-[11px] font-semibold text-brand hover:underline">Utiliser un exemple (clients et commandes)</button>
+                <button type="button" onClick={() => setSetupSql(EXAMPLE_SETUP)} className="mt-1 text-[11px] font-medium text-brand-ink hover:underline">Utiliser un exemple (clients et commandes)</button>
               </Field>
             )}
             <Field label={kind === 'sql' ? 'Requête de référence' : 'Solution de référence'} hint={kind === 'sql' ? 'Le résultat de cette requête sert de réponse attendue. Elle est testée sur le jeu de données à l’enregistrement.' : undefined}>
               <textarea className={`${inputClass} font-mono text-xs`} rows={4} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={kind === 'sql' ? 'SELECT …' : 'def solution(...):'} />
             </Field>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={orderMatters} onChange={(e) => setOrderMatters(e.target.checked)} /> L’ordre des lignes compte pour la correction</label>
+            {kind === 'sql' && (
+              <Field label="Réponse qui passe par chance" hint="Quand la réponse d’un étudiant donne le bon résultat, la plateforme cherche une autre base, au même schéma, où elle ne le donnerait plus (un tri sur la mauvaise colonne, un > à la place d’un >=…).">
+                <select className={inputClass} value={counterexample} onChange={(e) => setCounterexample(e.target.value as 'strict' | 'warn' | 'off')}>
+                  <option value="strict">Refuser la réponse et montrer le contre-exemple</option>
+                  <option value="warn">Accepter la réponse et montrer le contre-exemple</option>
+                  <option value="off">Ne pas chercher de contre-exemple</option>
+                </select>
+              </Field>
+            )}
           </Section>
 
           <Section title="4. Anti-triche et limites">

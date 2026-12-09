@@ -179,6 +179,38 @@ function splitTop(s: string, sep: RegExp): string[] {
   return out.filter(Boolean);
 }
 
+/** Tri de premier niveau d'une requête : ce qui précède le tri, ses termes, et la présence d'un LIMIT. */
+export interface TopOrder {
+  /** La requête sans ORDER BY ni LIMIT. */
+  head: string;
+  terms: { expr: string; desc: boolean }[];
+  limit: boolean;
+}
+
+/**
+ * Isole le tri final d'une requête (pour le chasseur de contre-exemples, qui doit savoir si l'ordre attendu est sans ambiguïté).
+ * `null` : requête composée, WITH, ou tri avec NULLS FIRST / LAST, que l'on ne sait pas analyser simplement.
+ */
+export function topLevelOrder(query: string): TopOrder | null {
+  const q = query.trim().replace(/;+\s*$/, '');
+  if (/^with\b/i.test(q)) return null;
+  const { pos, forbidden } = scan(q);
+  if (forbidden || !pos.length || pos[0][0] !== 'select') return null;
+  const order = pos.find((p) => p[0] === 'order');
+  const limit = pos.find((p) => p[0] === 'limit');
+  const head = q.slice(0, Math.min(order?.[1] ?? q.length, limit?.[1] ?? q.length)).trim();
+  const terms: TopOrder['terms'] = [];
+  if (order) {
+    const text = q.slice(order[2], limit && limit[1] > order[1] ? limit[1] : q.length);
+    for (const term of splitTop(text, /^,/)) {
+      if (/\bnulls\s+(first|last)\b/i.test(term)) return null;
+      const m = /\s+(asc|desc)\s*$/i.exec(term);
+      terms.push({ expr: m ? term.slice(0, m.index).trim() : term, desc: m ? m[1].toLowerCase() === 'desc' : false });
+    }
+  }
+  return { head, terms, limit: Boolean(limit) };
+}
+
 interface TableRef {
   name: string;
   alias: string;
@@ -462,11 +494,11 @@ const EXTRA: Record<StepKind, string> = {
  * Explique la requête de l'étudiant et, si son résultat est faux, repère la première étape
  * où elle s'écarte de la requête de référence.
  */
-export function explainAttempt(setupSql: string, solutionSql: string | null, answer: string): ExplainResult {
+export function explainAttempt(setupSql: string, solutionSql: string | null, answer: string, orderMatters?: boolean): ExplainResult {
   const mine = explain(setupSql, answer);
   if (!mine.supported || mine.error) return mine;
 
-  const verdict = solutionSql ? judge(setupSql, solutionSql, answer) : null;
+  const verdict = solutionSql ? judge(setupSql, solutionSql, answer, orderMatters) : null;
   if (!verdict || 'error' in verdict) return { ...mine, passed: undefined, divergeAt: null };
   const out: ExplainResult = { ...mine, passed: verdict.passed, message: verdict.message, divergeAt: null };
   if (verdict.passed || !solutionSql) return out;

@@ -118,7 +118,7 @@ export default function Assistant() {
           <span className="text-muted">
             {course.title} · {course.author} · {course.pages} pages
           </span>
-          <button onClick={() => setPage((p) => p ?? 1)} className="font-semibold text-brand hover:underline">
+          <button onClick={() => setPage((p) => p ?? 1)} className="font-medium text-brand-ink hover:underline">
             Ouvrir le cours
           </button>
         </p>

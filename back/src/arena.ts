@@ -221,6 +221,24 @@ arenaRouter.get('/arena/mine', hostOnly, async (req, res) => {
   res.json({ items: list.map((s) => ({ code: s.joinCode, status: s.status, createdAt: s.createdAt, participants: s._count.participants, challenges: s._count.challenges })) });
 });
 
+/** Temps par défi demandé par l'enseignant, ramené entre 1 et 15 minutes (4 minutes par défaut). */
+export const timeLimitOf = (raw: unknown) => Math.max(60, Math.min(900, Number(raw) || 240));
+
+/** Ouvre une salle sur ces défis, dans cet ordre, et renvoie son code ; `null` si aucun code libre n'a été trouvé. */
+export async function openSession(hostId: number, challengeIds: number[], timeLimitSec: number): Promise<string | null> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const s = await prisma.arenaSession.create({
+        data: { hostId, joinCode: newJoinCode(), timeLimitSec, challenges: { create: challengeIds.map((challengeId, position) => ({ challengeId, position })) } },
+      });
+      return s.joinCode;
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'P2002') throw e; // code déjà pris : on en tire un autre
+    }
+  }
+  return null;
+}
+
 arenaRouter.post('/arena', hostOnly, async (req, res) => {
   const ids = [...new Set((Array.isArray(req.body?.challengeIds) ? req.body.challengeIds : []).map(Number).filter(Number.isInteger))] as number[];
   if (ids.length < 1 || ids.length > 8) {
@@ -232,21 +250,12 @@ arenaRouter.post('/arena', hostOnly, async (req, res) => {
     res.status(400).json({ error: 'Certains défis ne sont pas utilisables en arène.' });
     return;
   }
-  const timeLimitSec = Math.max(60, Math.min(900, Number(req.body?.timeLimitSec) || 240));
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const joinCode = newJoinCode();
-    try {
-      const s = await prisma.arenaSession.create({
-        data: { hostId: userOf(req), joinCode, timeLimitSec, challenges: { create: ids.map((challengeId, position) => ({ challengeId, position })) } },
-      });
-      res.json({ code: s.joinCode });
-      return;
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'P2002') throw e; // code déjà pris : on en tire un autre
-    }
+  const code = await openSession(userOf(req), ids, timeLimitOf(req.body?.timeLimitSec));
+  if (!code) {
+    res.status(503).json({ error: 'Impossible de créer la salle. Réessaie.' });
+    return;
   }
-  res.status(503).json({ error: 'Impossible de créer la salle. Réessaie.' });
+  res.json({ code });
 });
 
 /** Récupère la séance de l'enseignant connecté, ou répond à sa place. */

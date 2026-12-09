@@ -76,7 +76,15 @@ function TeacherShell() {
 /** Espace enseignant : navigation dédiée, réservé au rôle enseignant. */
 export function TeacherLayout() {
   const { role } = useAuth();
-  if (!role) return <Navigate to="/connexion" replace />;
+  const location = useLocation();
+  useEffect(() => {
+    if (role === 'enseignant') forgetNext(); // la page demandée avant la connexion est atteinte
+  }, [role]);
+  if (!role) {
+    // Lien scanné avec un téléphone déconnecté (envoi de la photo d'un schéma) : on y revient après la connexion.
+    rememberNext(location.pathname + location.search);
+    return <Navigate to="/connexion" replace />;
+  }
   if (role !== 'enseignant') return <Navigate to={homeFor(role)} replace />;
 
   return (

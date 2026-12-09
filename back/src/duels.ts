@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { requireAuth } from './auth.js';
 import { syncBadges } from './badges.js';
+import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
 import { prisma } from './db.js';
 import {
   difficultyFromLabel,
@@ -102,6 +103,17 @@ async function settle(duel: DuelRow) {
 }
 
 const otherOf = (duel: DuelRow, userId: number) => (duel.challengerId === userId ? duel.opponent : duel.challenger);
+
+/**
+ * Contre-exemple qui fait refuser une réponse pourtant juste sur le jeu de données (une requête qui tombe juste par chance
+ * ne gagne pas un duel) ; `null` : rien à lui reprocher. Seul le réglage « strict » du défi refuse ; les avertissements
+ * (NULL inédit) ne comptent pas en duel.
+ */
+function luckyOnly(c: DuelRow['challenge'], answer: string): Counterexample | null {
+  if (!c.setupSql || !c.solutionSql || counterMode(c.settings as { counterexample?: unknown } | null) !== 'strict') return null;
+  const found = hunt(c.setupSql, c.solutionSql, answer, orderMattersOf(c));
+  return found?.severity === 'error' ? found : null;
+}
 
 // ───────────── Vue d'ensemble ─────────────
 
@@ -375,7 +387,7 @@ duelsRouter.get('/duels/:id', requireAuth('STUDENT'), async (req, res) => {
     total: p.total,
   });
 
-  const feedback = (last?.feedback ?? null) as { message?: string; error?: string; expected?: unknown; obtained?: unknown } | null;
+  const feedback = (last?.feedback ?? null) as { message?: string; error?: string; expected?: unknown; obtained?: unknown; counterexample?: unknown } | null;
 
   res.json({
     id: duel.id,
@@ -408,6 +420,7 @@ duelsRouter.get('/duels/:id', requireAuth('STUDENT'), async (req, res) => {
           message: feedback?.error ?? feedback?.message ?? '',
           expected: feedback?.expected ?? null,
           obtained: feedback?.obtained ?? null,
+          counterexample: feedback?.counterexample ?? null,
         }
       : null,
   });
@@ -455,6 +468,13 @@ duelsRouter.post('/duels/:id/submit', requireAuth('STUDENT'), async (req, res) =
     return;
   }
 
+  // Une requête qui tombe juste par chance ne gagne pas le duel : elle est refusée, contre-exemple à l'appui.
+  const counter = verdict.passed ? luckyOnly(c, answer) : null;
+  const passed = verdict.passed && !counter;
+  // Refusée sur contre-exemple : toutes les lignes sont justes ici, mais la progression reste en deçà d'une solution complète.
+  const testsPassed = counter ? Math.max(0, verdict.testsTotal - 1) : verdict.testsPassed;
+  const message = counter ? LUCKY_MESSAGE : verdict.message;
+
   const before = await progressOf(duel.id, userId, verdict.testsTotal);
   await prisma.attempt.create({
     data: {
@@ -462,16 +482,18 @@ duelsRouter.post('/duels/:id/submit', requireAuth('STUDENT'), async (req, res) =
       challengeId: c.id,
       duelId: duel.id,
       answer,
-      status: verdict.passed ? 'PASSED' : 'FAILED',
-      testsPassed: verdict.testsPassed,
+      status: passed ? 'PASSED' : 'FAILED',
+      testsPassed,
       testsTotal: verdict.testsTotal,
-      feedback: JSON.parse(JSON.stringify({ expected: verdict.expected, obtained: verdict.obtained, message: verdict.message })),
+      feedback: JSON.parse(JSON.stringify({ expected: verdict.expected, obtained: verdict.obtained, message, ...(counter ? { counterexample: counterView(counter) } : {}) })),
     },
   });
 
   let won = false;
-  if (verdict.passed) {
+  if (passed) {
     won = await finish(duel, userId, 'Solution validée : victoire !');
+  } else if (counter) {
+    await prisma.duelEvent.create({ data: { duelId: duel.id, userId, text: 'Réponse refusée : juste sur ce jeu de données, fausse sur une autre base.' } });
   } else if (verdict.testsPassed > before.passed) {
     await prisma.duelEvent.create({
       data: { duelId: duel.id, userId, text: `Progression : ${verdict.testsPassed} / ${verdict.testsTotal} lignes.` },
@@ -479,12 +501,13 @@ duelsRouter.post('/duels/:id/submit', requireAuth('STUDENT'), async (req, res) =
   }
 
   res.json({
-    status: verdict.passed ? 'PASSED' : 'FAILED',
-    message: verdict.message,
-    testsPassed: verdict.testsPassed,
+    status: passed ? 'PASSED' : 'FAILED',
+    message,
+    testsPassed,
     testsTotal: verdict.testsTotal,
     expected: verdict.expected,
     obtained: verdict.obtained,
+    counterexample: counter ? counterView(counter) : null,
     won,
   });
 });

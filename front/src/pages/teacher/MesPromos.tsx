@@ -18,7 +18,7 @@ interface Overview {
   challenges: { id: number; title: string; subject: Subject }[];
 }
 
-const tagStyle = { inactif: 'bg-red-100 text-red-700', bloqué: 'bg-red-100 text-red-700', 'à suivre': 'bg-brand-light text-brand' } as const;
+const tagStyle = { inactif: 'bg-red-100 text-red-700', bloqué: 'bg-red-100 text-red-700', 'à suivre': 'bg-brand-light text-brand-ink' } as const;
 const toneStyle = { good: 'text-green-600', bad: 'text-red-600', flat: 'text-muted' } as const;
 const statBorder = ['border-t-sky-600', 'border-t-brand', 'border-t-green-600', 'border-t-red-600'];
 const periods = [
@@ -243,7 +243,7 @@ function Content({
               </ul>
             )}
             <p className="m-3 mt-0 rounded bg-sky-50 p-3 text-xs italic text-muted">{data.alert}</p>
-            <button onClick={() => navigate('/enseignant/challenges')} className="m-3 mt-0 text-xs font-semibold text-brand hover:underline">Préparer un nouveau défi →</button>
+            <button onClick={() => navigate('/enseignant/challenges')} className="m-3 mt-0 text-xs font-medium text-brand-ink hover:underline">Préparer un nouveau défi →</button>
           </section>
         </aside>
       </div>

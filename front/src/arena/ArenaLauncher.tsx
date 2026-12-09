@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Play, Swords } from 'lucide-react';
+import { Camera, Play, Swords } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, useApi } from '../api';
 import { Breadcrumb, PageTitle } from '../components/ui';
@@ -58,7 +58,7 @@ export default function ArenaLauncher() {
                   <span className="mr-2 rounded bg-brand px-2 py-0.5 font-bold tracking-widest text-white">{s.code}</span>
                   {s.participants} joueur(s) · {s.challenges} défi(s)
                 </span>
-                <Link to={`/enseignant/arene/${s.code}`} className="font-semibold text-brand hover:underline">
+                <Link to={`/enseignant/arene/${s.code}`} className="font-medium text-brand-ink hover:underline">
                   Reprendre l’écran
                 </Link>
               </li>
@@ -66,6 +66,16 @@ export default function ArenaLauncher() {
           </ul>
         </section>
       )}
+
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-navy bg-white p-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold uppercase tracking-wide">À partir d’un schéma</h2>
+          <p className="mt-1 text-sm text-muted">Prends en photo le schéma dessiné au tableau (ou décris-le) : la plateforme crée la base, les données et des défis dont chaque solution a été exécutée.</p>
+        </div>
+        <Link to="/enseignant/arene/generer" className="inline-flex shrink-0 items-center gap-2 rounded-lg border-2 border-brand px-4 py-2 text-sm font-bold text-brand-ink hover:bg-brand-light">
+          <Camera className="h-4 w-4" /> Créer depuis une photo
+        </Link>
+      </section>
 
       <section className="space-y-5 rounded-lg border border-navy bg-white p-5">
         <div>

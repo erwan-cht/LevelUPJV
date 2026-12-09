@@ -1,8 +1,12 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { requireAuth } from './auth.js';
 import { api } from './routes.js';
 
 const app = express();
+// Seule la génération d'arène reçoit une photo (schéma au tableau) : elle a droit à un corps de requête plus gros, lu
+// seulement une fois l'enseignant identifié (un inconnu ne fait pas analyser 6 Mo au serveur).
+app.use('/api/arena/generate', requireAuth('TEACHER', 'ADMIN'), express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));

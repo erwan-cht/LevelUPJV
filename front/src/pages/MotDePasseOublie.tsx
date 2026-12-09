@@ -82,7 +82,7 @@ export default function MotDePasseOublie() {
             </>
           )}
 
-          <Link to="/connexion" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+          <Link to="/connexion" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline">
             <ArrowLeft className="h-4 w-4" /> Retour à la connexion
           </Link>
         </section>
