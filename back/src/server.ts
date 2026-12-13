@@ -21,6 +21,16 @@ app.use('/api', (_req, res) => {
 
 // Gestion d'erreur : on ne renvoie jamais la trace au client.
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  // Corps refusé à la lecture (trop gros, JSON invalide) : c'est une erreur de la requête, pas du serveur.
+  const status = (err as { status?: number; type?: string })?.status;
+  if (status === 413) {
+    res.status(413).json({ error: 'Le fichier ou le message envoyé est trop volumineux.' });
+    return;
+  }
+  if (status === 400 && (err as { type?: string }).type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Requête mal formée.' });
+    return;
+  }
   console.error(err);
   res.status(500).json({ error: 'Erreur interne du serveur.' });
 });
