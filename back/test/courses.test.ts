@@ -32,18 +32,24 @@ fs.writeFileSync(
 fs.writeFileSync(path.join(dir, 'sql.pdf'), '%PDF-1.4');
 fs.writeFileSync(path.join(dir, 'sans-pdf.json'), JSON.stringify({ id: 'sans-pdf', title: 'x', author: 'y', pages: ['a'] }));
 fs.writeFileSync(path.join(dir, 'casse.json'), '{pas du json');
-process.env.COURSES_DIR = dir;
+const { courses, setCourses, readCourseDir, getCourse, courseFor, courseContext, outline, sanitizeCitations, searchCourses, slugify } = await import(
+  '../src/courses.js'
+);
 
-const { courses, getCourse, courseContext, outline, sanitizeCitations } = await import('../src/courses.js');
-
-test('charge uniquement les cours complets (json valide + pdf)', () => {
+test('lit uniquement les anciens cours complets (json valide + pdf), rangés en bases de données', () => {
   const quiet = console.error;
   console.error = () => {};
+  let list;
   try {
-    assert.deepEqual([...courses().keys()].sort(), ['demo', 'sql']);
+    list = readCourseDir(dir);
   } finally {
     console.error = quiet;
   }
+  assert.deepEqual(list.map((c) => c.id).sort(), ['demo', 'sql']);
+  assert.ok(list.every((c) => c.subject === 'DATABASES'));
+  assert.deepEqual(readCourseDir(path.join(dir, 'absent')), []);
+  setCourses(list.sort((a, b) => a.id.localeCompare(b.id)));
+  assert.deepEqual([...courses().keys()], ['demo', 'sql']);
   assert.equal(getCourse('demo')?.title, 'Cours de démo');
   assert.equal(getCourse('../etc/passwd'), null);
   assert.equal(getCourse(undefined), null);
@@ -80,4 +86,30 @@ test('pages du cours pour chaque étape d’une requête', async () => {
   assert.deepEqual(pagesForStep(c, 'having'), [7]); // pas de titre propre : trouvé dans le texte
   assert.deepEqual(pagesForStep(c, 'order'), [8]);
   assert.deepEqual(pagesForStep(getCourse('demo')!, 'where'), []); // le cours n'en parle pas
+});
+
+test('cours d’une matière : le premier de la matière, sinon aucun', () => {
+  assert.equal(courseFor('DATABASES')?.id, 'demo');
+  assert.equal(courseFor('WEB_DEV'), null);
+});
+
+test('recherche : insensible à la casse et aux accents, avec extrait', () => {
+  const sql = getCourse('sql')!;
+  const hits = searchCourses([sql], 'jointure');
+  assert.deepEqual(hits.map((h) => h.page), [4, 5]);
+  assert.equal(hits[0].id, 'sql');
+  assert.equal(hits[0].title, 'SQL');
+  assert.match(hits[0].snippet, /Jointure/);
+  assert.deepEqual(searchCourses([sql], 'CARTESIEN').map((h) => h.page), [6]);
+  assert.deepEqual(searchCourses([sql], 'a'), []);
+  assert.deepEqual(searchCourses([sql], '   '), []);
+  assert.equal(searchCourses([sql], 'commande', 3).length, 3);
+});
+
+test('identifiant d’un cours tiré de son titre', () => {
+  assert.equal(slugify('Bases de données & SQL', new Set()), 'bases-de-donnees-sql');
+  assert.equal(slugify('SQL', new Set(['sql'])), 'sql-2');
+  assert.equal(slugify('SQL', new Set(['sql', 'sql-2'])), 'sql-3');
+  assert.equal(slugify('!!!', new Set()), 'cours');
+  assert.ok(slugify('x'.repeat(100), new Set()).length <= 40);
 });

@@ -4,7 +4,7 @@
 // Le quota du fournisseur d'IA étant partagé par tout le projet, chaque utilisateur est limité à quelques messages par heure.
 import { Router } from 'express';
 import { requireAuth } from './auth.js';
-import { courseContext, coursePdfPath, courses, getCourse, outline, sanitizeCitations, type Course } from './courses.js';
+import { courseContext, getCourse, sanitizeCitations, type Course } from './courses.js';
 import { generate, providerInUse, type Turn } from './llm.js';
 
 export const chatRouter = Router();
@@ -93,32 +93,4 @@ chatRouter.post('/chat', requireAuth(), async (req, res) => {
   } catch {
     res.status(503).json({ error: 'L’assistant est momentanément indisponible. Réessaie dans un instant.' });
   }
-});
-
-// ───────────── Cours ─────────────
-
-/** Cours disponibles pour l'assistant. */
-chatRouter.get('/courses', requireAuth(), (_req, res) => {
-  res.json({ items: [...courses().values()].map((c) => ({ id: c.id, title: c.title, author: c.author, pages: c.pages.length })) });
-});
-
-/** Plan du cours (titre des diapositives). */
-chatRouter.get('/courses/:id/outline', requireAuth(), (req, res) => {
-  const c = getCourse(req.params.id);
-  if (!c) {
-    res.status(404).json({ error: 'Cours introuvable.' });
-    return;
-  }
-  res.json({ pages: c.pages.length, items: outline(c) });
-});
-
-/** Le PDF, pour afficher la diapositive citée. Réservé aux utilisateurs connectés. */
-chatRouter.get('/courses/:id/file', requireAuth(), (req, res) => {
-  const c = getCourse(req.params.id);
-  if (!c) {
-    res.status(404).json({ error: 'Cours introuvable.' });
-    return;
-  }
-  res.setHeader('Cache-Control', 'private, max-age=3600');
-  res.type('application/pdf').sendFile(coursePdfPath(c));
 });

@@ -19,8 +19,9 @@ import { examRouter } from './exam.js';
 import { explainAttempt } from './sqlsteps.js';
 import { tutor } from './tutor.js';
 import { chatRouter } from './chat.js';
+import { libraryRouter } from './library.js';
 import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
-import { defaultCourse, pagesForStep } from './courses.js';
+import { courseFor, pagesForStep, type Subject } from './courses.js';
 import { duelsRouter } from './duels.js';
 import { cosmeticsRouter } from './cosmetics.js';
 import { profileRouter } from './profile.js';
@@ -426,7 +427,7 @@ api.post('/challenges/:id/tutor', requireAuth('STUDENT'), async (req, res) => {
     });
   }
   // Pages du cours à relire pour l'étape fautive (le cours est facultatif : sans lui, pas de lien).
-  const course = defaultCourse();
+  const course = courseFor(c.subject as Subject);
   const step = reply ? result.steps[reply.stepIndex] : undefined;
   const pages = course && step ? pagesForStep(course, step.kind === 'join' && step.comma ? 'cartesian' : step.kind) : [];
   res.json({
@@ -571,6 +572,7 @@ api.use(profileRouter);
 api.use(cosmeticsRouter);
 api.use(duelsRouter);
 api.use(chatRouter);
+api.use(libraryRouter);
 api.use(quizRouter);
 api.use(arenaGenRouter);
 api.use(arenaRouter);

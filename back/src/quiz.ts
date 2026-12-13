@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { requireAuth } from './auth.js';
-import { defaultCourse, getCourse, type Course } from './courses.js';
+import { courses, defaultCourse, getCourse, type Course } from './courses.js';
 import { prisma } from './db.js';
 import { generate, parseJson, providerInUse } from './llm.js';
 import { grantPoints } from './services.js';
@@ -148,9 +148,15 @@ const startOfToday = () => {
   return d;
 };
 
-quizRouter.get('/quiz/sections', requireAuth('STUDENT'), (_req, res) => {
-  const c = defaultCourse();
-  res.json({ course: c && { id: c.id, title: c.title, author: c.author, pages: c.pages.length }, items: c ? sections(c) : [], dailyCap: DAILY_CAP, pointsPerAnswer: POINTS_PER_ANSWER });
+quizRouter.get('/quiz/sections', requireAuth('STUDENT'), (req, res) => {
+  const c = getCourse(req.query.course) ?? defaultCourse();
+  res.json({
+    course: c && { id: c.id, title: c.title, author: c.author, pages: c.pages.length },
+    courses: [...courses().values()].map((x) => ({ id: x.id, title: x.title })),
+    items: c ? sections(c) : [],
+    dailyCap: DAILY_CAP,
+    pointsPerAnswer: POINTS_PER_ANSWER,
+  });
 });
 
 quizRouter.post('/quiz', requireAuth('STUDENT'), async (req, res) => {

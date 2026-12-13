@@ -1,14 +1,19 @@
-// Supports de cours : le texte de chaque page sert de source à l'assistant, qui cite les pages (« [p. 74] »).
+// Supports de cours : le texte de chaque page sert de source à l'assistant, au quiz et à la recherche ; l'assistant cite les
+// pages (« [p. 74] »).
 //
-// Les cours ne sont PAS dans le dépôt : ils appartiennent à leurs auteurs. Ils vivent dans un dossier (COURSES_DIR,
-// par défaut ../data/cours) et se préparent avec `npx tsx scripts/ingest-course.ts` (un <id>.pdf et un <id>.json par cours).
+// Les cours sont en base (table Course, voir courseStore.ts) ; ce module garde en mémoire les cours visibles pour que tout
+// le reste les lise sans attendre, et regroupe les traitements qui ne touchent ni la base ni le réseau.
+// Les PDF ne sont PAS dans le dépôt : ils appartiennent à leurs auteurs.
 import fs from 'node:fs';
 import path from 'node:path';
+
+export type Subject = 'DATABASES' | 'ALGORITHMICS' | 'WEB_DEV' | 'NETWORKS_SYSTEMS';
 
 export interface Course {
   id: string;
   title: string;
   author: string;
+  subject: Subject;
   /** Texte de chaque page ; la page n° N est `pages[N - 1]`. */
   pages: string[];
 }
@@ -18,37 +23,79 @@ export interface OutlineEntry {
   title: string;
 }
 
-const dir = () => path.resolve(process.env.COURSES_DIR ?? '../data/cours');
+let visible = new Map<string, Course>();
 
-let cache: { at: number; dir: string; byId: Map<string, Course> } | null = null;
-
-/** Cours disponibles (relus au plus toutes les 60 s : on peut en ajouter sans redémarrer). */
-export function courses(): Map<string, Course> {
-  const d = dir();
-  if (cache && cache.dir === d && Date.now() - cache.at < 60_000) return cache.byId;
-  const byId = new Map<string, Course>();
-  try {
-    for (const f of fs.readdirSync(d)) {
-      if (!f.endsWith('.json')) continue;
-      const id = f.slice(0, -5);
-      if (!/^[a-z0-9-]+$/.test(id) || !fs.existsSync(path.join(d, `${id}.pdf`))) continue;
-      try {
-        const c = JSON.parse(fs.readFileSync(path.join(d, f), 'utf-8')) as Course;
-        if (Array.isArray(c.pages) && c.pages.length) byId.set(id, { id, title: String(c.title), author: String(c.author), pages: c.pages.map(String) });
-      } catch {
-        console.error(`Cours illisible : ${f}`);
-      }
-    }
-  } catch {
-    /* dossier absent : aucun cours, l'assistant répond avec des connaissances générales */
-  }
-  cache = { at: Date.now(), dir: d, byId };
-  return byId;
+/** Remplace les cours en mémoire (appelé après chaque lecture de la base). L'ordre de la liste est conservé. */
+export function setCourses(list: Course[]): void {
+  visible = new Map(list.map((c) => [c.id, c]));
 }
 
-export const getCourse = (id: unknown): Course | null => (typeof id === 'string' ? (courses().get(id) ?? null) : null);
+/** Cours visibles par les étudiants. */
+export const courses = (): Map<string, Course> => visible;
 
-export const coursePdfPath = (c: Course): string => path.join(dir(), `${c.id}.pdf`);
+export const getCourse = (id: unknown): Course | null => (typeof id === 'string' ? (visible.get(id) ?? null) : null);
+
+export const defaultCourse = (): Course | null => visible.values().next().value ?? null;
+
+/** Le cours d'une matière (le plus ancien déposé), ou aucun. */
+export const courseFor = (subject: Subject): Course | null => [...visible.values()].find((c) => c.subject === subject) ?? null;
+
+/**
+ * Anciens cours préparés par `scripts/ingest-course.ts` : un <id>.json et un <id>.pdf par cours. Ils sont repris en base au
+ * démarrage ; tous traitaient de bases de données.
+ */
+export function readCourseDir(dir: string): Course[] {
+  const out: Course[] = [];
+  let files: string[];
+  try {
+    files = fs.readdirSync(dir);
+  } catch {
+    return out; // dossier absent : aucun ancien cours
+  }
+  for (const f of files) {
+    if (!f.endsWith('.json')) continue;
+    const id = f.slice(0, -5);
+    if (!/^[a-z0-9-]+$/.test(id) || !fs.existsSync(path.join(dir, `${id}.pdf`))) continue;
+    try {
+      const c = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf-8')) as Course;
+      if (Array.isArray(c.pages) && c.pages.length) out.push({ id, title: String(c.title), author: String(c.author), subject: 'DATABASES', pages: c.pages.map(String) });
+    } catch {
+      console.error(`Cours illisible : ${f}`);
+    }
+  }
+  return out;
+}
+
+/** Minuscules sans accents, pour comparer sans tenir compte de la casse ni des accents. */
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Recherche dans le texte des cours : une ligne par page trouvée, avec un extrait autour du mot cherché. */
+export function searchCourses(list: Course[], q: string, max = 30): { id: string; title: string; page: number; snippet: string }[] {
+  const needle = fold(q.trim());
+  if (needle.length < 2) return [];
+  const out: { id: string; title: string; page: number; snippet: string }[] = [];
+  for (const c of list) {
+    for (let i = 0; i < c.pages.length && out.length < max; i++) {
+      const text = c.pages[i].replace(/\s+/g, ' ');
+      // L'index dans le texte replié correspond à celui du texte d'origine : NFD + retrait des accents garde une lettre par lettre
+      // pour le français courant ; au pire, l'extrait est décalé de quelques caractères.
+      const at = fold(text).indexOf(needle);
+      if (at === -1) continue;
+      const from = Math.max(0, at - 70);
+      const to = Math.min(text.length, at + needle.length + 90);
+      out.push({ id: c.id, title: c.title, page: i + 1, snippet: `${from > 0 ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}` });
+    }
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Identifiant public d'un cours, tiré de son titre, unique parmi `taken`. */
+export function slugify(title: string, taken: Set<string>): string {
+  const base = fold(title).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36).replace(/-+$/, '') || 'cours';
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
 
 /** Le cours tout entier, page par page : il est assez court pour tenir dans le contexte du modèle (pas de recherche à faire). */
 export function courseContext(c: Course): string {
@@ -74,8 +121,6 @@ export function sanitizeCitations(text: string, c: Course): string {
     return from >= 1 && to >= from && to <= c.pages.length ? m : '';
   });
 }
-
-export const defaultCourse = (): Course | null => courses().values().next().value ?? null;
 
 /** Étape d'une requête, ou « cartesian » pour la jointure écrite à la virgule (FROM R1, R2 WHERE …). */
 export type StepKey = 'from' | 'join' | 'cartesian' | 'where' | 'group' | 'having' | 'select' | 'order';

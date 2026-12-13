@@ -7,7 +7,7 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { analyse, leaderboard, newJoinCode, normalizeCode, resultOf, STEP_LABEL, type Analysis, type Attempt } from './arenaLogic.js';
 import { requireAuth } from './auth.js';
-import { defaultCourse, pagesForStep, type StepKey } from './courses.js';
+import { courseFor, pagesForStep, type StepKey } from './courses.js';
 import { prisma } from './db.js';
 import { describeTables, judge } from './sql.js';
 import { explainAttempt } from './sqlsteps.js';
@@ -51,7 +51,7 @@ const KEY_OF = Object.fromEntries(Object.entries(STEP_LABEL).map(([key, label]) 
 
 /** Pages du cours à revoir pour l'étape où la salle a le plus buté (le cours est facultatif). */
 function reviewFor(a?: Analysis) {
-  const course = defaultCourse();
+  const course = courseFor('DATABASES'); // l'arène ne propose que des défis SQL
   const key = a?.byStep[0] && KEY_OF[a.byStep[0].step];
   if (!course || !key) return undefined;
   const pages = pagesForStep(course, key);

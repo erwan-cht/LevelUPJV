@@ -1,12 +1,15 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { requireAuth } from './auth.js';
+import { startCourses } from './courseStore.js';
 import { api } from './routes.js';
 
 const app = express();
 // Seule la génération d'arène reçoit une photo (schéma au tableau) : elle a droit à un corps de requête plus gros, lu
 // seulement une fois l'enseignant identifié (un inconnu ne fait pas analyser 6 Mo au serveur).
 app.use('/api/arena/generate', requireAuth('TEACHER', 'ADMIN'), express.json({ limit: '6mb' }));
+// Dépôt d'un cours : le PDF arrive brut (30 Mo au plus), lu lui aussi seulement après l'identification de l'enseignant.
+app.use('/api/courses/upload', requireAuth('TEACHER', 'ADMIN'), express.raw({ type: 'application/pdf', limit: '30mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -26,3 +29,4 @@ const port = Number(process.env.PORT ?? 3001);
 // Écoute en local uniquement : en production, c'est nginx qui expose l'API.
 const host = process.env.HOST ?? '127.0.0.1';
 app.listen(port, host, () => console.log(`API LevelUPJV : http://${host}:${port}/api`));
+void startCourses();
