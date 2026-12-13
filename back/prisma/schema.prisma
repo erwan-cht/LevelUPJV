@@ -171,6 +171,7 @@ model User {
   auditEntries      AuditLog[]
   duelEvents        DuelEvent[]
   passwordRequests  PasswordResetRequest[]
+  uploadedCourses   Course[]               @relation("CourseUploads")
 
   @@index([groupId])
   @@index([role, status])
@@ -588,4 +589,23 @@ model ExamKeylog {
 
   @@unique([examId, userId, batchId])
   @@index([examId, userId, challengeId, firstAt])
+}
+
+// ───────────── Bibliothèque de cours ─────────────
+// Cours déposés par les enseignants (PDF). Le texte de chaque page est en base (recherche, assistant, quiz) ;
+// le PDF reste sur le serveur, dans COURSES_DIR/<slug>.pdf, hors du dépôt : un cours appartient à son auteur.
+
+model Course {
+  id           Int      @id @default(autoincrement())
+  slug         String   @unique // identifiant public (/api/courses/<slug>)
+  title        String
+  author       String
+  subject      Subject
+  pages        String[] // texte de chaque page ; la page n° N est pages[N - 1]
+  visible      Boolean  @default(true) // masqué : invisible pour les étudiants
+  uploadedById Int?
+  uploadedBy   User?    @relation("CourseUploads", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([subject, visible])
 }
