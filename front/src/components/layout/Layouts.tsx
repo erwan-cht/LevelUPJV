@@ -60,6 +60,7 @@ const teacherNav: NavItem[] = [
   { label: 'Challenges', to: '/enseignant/challenges' },
   { label: 'Arène', to: '/enseignant/arene' },
   { label: 'Examens', to: '/enseignant/examens' },
+  { label: 'Cours', to: '/enseignant/cours' },
   { label: 'Compétences', to: '/enseignant/competences' },
   { label: 'Aide', to: '/enseignant/aide' },
 ];

@@ -19,6 +19,7 @@ interface Section {
 
 interface Sections {
   course: CourseInfo | null;
+  courses: { id: string; title: string }[];
   items: Section[];
   dailyCap: number;
   pointsPerAnswer: number;
@@ -43,7 +44,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 /** Quiz de révision : des QCM fabriqués à partir du cours, corrigés avec renvoi à la diapositive. */
 export default function QuizPage() {
-  const sections = useApi<Sections>('/quiz/sections');
+  const [courseId, setCourseId] = useState<string | null>(null);
+  const sections = useApi<Sections>(courseId ? `/quiz/sections?course=${encodeURIComponent(courseId)}` : '/quiz/sections');
   const { refreshMe } = useMe();
   const navigate = useNavigate();
 
@@ -124,6 +126,21 @@ export default function QuizPage() {
               <BookOpen className="h-3.5 w-3.5" /> {course.title}
             </span>
             <span className="text-xs text-muted">{course.author}</span>
+            {(sections.data?.courses.length ?? 0) > 1 && (
+              <select
+                value={course.id}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setSectionId('all');
+                }}
+                aria-label="Cours du quiz"
+                className="ml-auto rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              >
+                {sections.data?.courses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+            )}
           </p>
 
           <div>

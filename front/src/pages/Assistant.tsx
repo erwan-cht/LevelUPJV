@@ -13,6 +13,7 @@ interface Message {
 }
 
 const STORAGE_KEY = 'levelupjv-assistant';
+const COURSE_KEY = 'levelupjv-assistant-course';
 const SUGGESTIONS = [
   'Quelle est la différence entre une jointure et un produit cartésien ?',
   'Explique-moi GROUP BY et les fonctions d’agrégat avec un exemple.',
@@ -37,11 +38,31 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const end = useRef<HTMLDivElement>(null);
+  // Une autre page peut envoyer une question toute faite (ex. « Expliquer cette diapo » depuis un défi ou la page Cours),
+  // avec le cours et la diapositive concernés.
+  const incoming = useLocation().state as { ask?: string; course?: string; page?: number } | null;
+  const ask = incoming?.ask;
   const courseList = useApi<{ items: CourseInfo[] }>('/courses');
-  const course = courseList.data?.items[0] ?? null;
-  const [page, setPage] = useState<number | null>(null); // diapositive affichée à côté du chat
-  // Une autre page peut envoyer une question toute faite (ex. « Expliquer cette diapo » depuis un défi).
-  const ask = (useLocation().state as { ask?: string } | null)?.ask;
+  const [courseId, setCourseId] = useState<string | null>(() => incoming?.course ?? sessionStorage.getItem(COURSE_KEY));
+  const items = courseList.data?.items ?? [];
+  const course = items.find((c) => c.id === courseId) ?? items[0] ?? null;
+  const [page, setPage] = useState<number | null>(incoming?.page ?? null); // diapositive affichée à côté du chat
+
+  useEffect(() => {
+    try {
+      if (courseId) sessionStorage.setItem(COURSE_KEY, courseId);
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [courseId]);
+
+  /** Changer de cours repart d'une conversation vide : les réponses précédentes citaient les pages de l'autre cours. */
+  const chooseCourse = (id: string) => {
+    setCourseId(id);
+    setMessages([]);
+    setPage(null);
+    setError('');
+  };
   const asked = useRef(false);
 
   useEffect(() => {
@@ -115,9 +136,19 @@ export default function Assistant() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 font-semibold text-brand">
             <BookOpen className="h-3.5 w-3.5" /> Ancré sur le cours
           </span>
-          <span className="text-muted">
-            {course.title} · {course.author} · {course.pages} pages
-          </span>
+          {items.length > 1 ? (
+            <select value={course.id} onChange={(e) => chooseCourse(e.target.value)} aria-label="Cours sur lequel s’appuie l’assistant" className="rounded border border-slate-300 bg-white px-2 py-1 text-xs">
+              {items.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.subjectLabel ? `${c.subjectLabel} · ` : ''}{c.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-muted">
+              {course.title} · {course.author} · {course.pages} pages
+            </span>
+          )}
           <button onClick={() => setPage((p) => p ?? 1)} className="font-medium text-brand-ink hover:underline">
             Ouvrir le cours
           </button>

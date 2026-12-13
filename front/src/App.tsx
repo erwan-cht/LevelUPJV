@@ -14,6 +14,7 @@ import Assistant from './pages/Assistant';
 import Classement from './pages/Classement';
 import ArbreCompetences from './pages/Competences';
 import Connexion from './pages/Connexion';
+import Cours from './pages/Cours';
 import Dashboard from './pages/Dashboard';
 import DefiDetail from './pages/DefiDetail';
 import Defis from './pages/Defis';
@@ -29,6 +30,7 @@ import Quiz from './pages/Quiz';
 import Succes from './pages/Succes';
 import Aide from './pages/teacher/Aide';
 import Competences from './pages/teacher/Competences';
+import CoursEnseignant from './pages/teacher/CoursEnseignant';
 import CreerDefi from './pages/teacher/CreerDefi';
 import Examens from './pages/teacher/Examens';
 import ExamenRejeu from './pages/teacher/ExamenRejeu';
@@ -51,6 +53,7 @@ export default function App() {
         <Route path="classement" element={<Classement />} />
         <Route path="duels" element={<Duels />} />
         <Route path="duels/:id" element={<DuelLive />} />
+        <Route path="cours" element={<Cours />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="quiz" element={<Quiz />} />
         <Route path="arene" element={<ArenaJoin />} />
@@ -70,6 +73,7 @@ export default function App() {
         <Route path="arene/generer" element={<ArenaGenerator />} />
         <Route path="arene/photo" element={<ArenaPhoto />} />
         <Route path="arene/:code" element={<ArenaHost />} />
+        <Route path="cours" element={<CoursEnseignant />} />
         <Route path="examens" element={<Examens />} />
         <Route path="examens/:code" element={<ExamenSuivi />} />
         <Route path="examens/:code/rejeu/:userId" element={<ExamenRejeu />} />

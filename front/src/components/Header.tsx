@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bot, ChevronDown, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import SoundToggle from '../fx/SoundToggle';
@@ -24,6 +24,7 @@ export const studentNav: NavItem[] = [
     to: '/defis',
     children: [
       { label: 'Défis', to: '/defis', icon: Code2, hint: 'Entraîne-toi sur les exercices' },
+      { label: 'Cours', to: '/cours', icon: BookOpen, hint: 'Les supports de cours par matière' },
       { label: 'Compétences', to: '/competences', icon: Network, hint: 'Ton arbre de compétences' },
       { label: 'Assistant', to: '/assistant', icon: Bot, hint: 'Pose tes questions sur le cours' },
       { label: 'Quiz', to: '/quiz', icon: Zap, hint: 'Révise avec des questions rapides' },

@@ -7,6 +7,8 @@ export interface CourseInfo {
   title: string;
   author: string;
   pages: number;
+  /** Matière, pour ranger le cours (« Bases de données »…). */
+  subjectLabel?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export default function CoursePanel({
   onPage: (page: number) => void;
   onClose: () => void;
   /** Demande à l'assistant d'expliquer la diapositive affichée. */
-  onExplain: (page: number) => void;
+  onExplain?: (page: number) => void;
   /** Taille et position du panneau (par défaut : à côté du chat). */
   className?: string;
 }) {
@@ -111,11 +113,13 @@ export default function CoursePanel({
         )}
       </div>
 
-      <div className="border-t border-slate-200 p-2">
-        <button onClick={() => onExplain(page)} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-navy px-3 py-2 text-xs font-semibold text-white">
-          <Sparkles className="h-4 w-4" /> Expliquer cette diapo
-        </button>
-      </div>
+      {onExplain && (
+        <div className="border-t border-slate-200 p-2">
+          <button onClick={() => onExplain(page)} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-navy px-3 py-2 text-xs font-semibold text-white">
+            <Sparkles className="h-4 w-4" /> Expliquer cette diapo
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
