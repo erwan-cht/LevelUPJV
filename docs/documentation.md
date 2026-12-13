@@ -90,6 +90,7 @@ front/src/
 | `/mot-de-passe-oublie` | `MotDePasseOublie.tsx` | Public |
 | `/examen` · `/examen/:code` | `Examen.tsx` (page à part, sans le menu) | Étudiant |
 | `/` | `Dashboard.tsx` | Étudiant |
+| `/cours` | `Cours.tsx` (bibliothèque : cours par matière, recherche, lecteur PDF) | Étudiant |
 | `/defis` | `Defis.tsx` | Étudiant |
 | `/defis/:id` | `DefiDetail.tsx` | Étudiant |
 | `/classement` | `Classement.tsx` | Étudiant |
@@ -102,6 +103,7 @@ front/src/
 | `/parametres/mot-de-passe` | `MotDePasse.tsx` | Étudiant |
 | `/enseignant` | `teacher/MesPromos.tsx` | Enseignant |
 | `/enseignant/challenges` | `teacher/CreerDefi.tsx` | Enseignant |
+| `/enseignant/cours` | `teacher/CoursEnseignant.tsx` (déposer, masquer, supprimer un cours) | Enseignant |
 | `/enseignant/examens` · `/enseignant/examens/:code` | `teacher/Examens.tsx` · `teacher/ExamenSuivi.tsx` | Enseignant |
 | `/enseignant/examens/:code/rejeu/:userId` | `teacher/ExamenRejeu.tsx` (rejeu de la copie d'un étudiant) | Enseignant |
 | `/enseignant/arene/generer` · `/enseignant/arene/photo` | `arena/ArenaGenerator.tsx` · `arena/ArenaPhoto.tsx` (arène à partir d'un schéma, envoi de la photo depuis le téléphone) | Enseignant |
@@ -217,6 +219,7 @@ Autres scripts : `db:down` (arrête la base), `db:generate` (client Prisma), `db
 | Duels | `Duel`, `DuelEvent` (fil du duel) |
 | Administration | `AuditLog` (journal d'administration), `PasswordResetRequest` (demandes de mot de passe oublié) |
 | Arène live | `ArenaSession`, `ArenaChallenge`, `ArenaAnswer` (pas encore utilisés) |
+| Bibliothèque de cours | `Course` (titre, auteur, matière, texte de chaque page, visible ou masqué, déposé par) ; le PDF est sur le disque du serveur, dans `COURSES_DIR/<slug>.pdf` |
 | Examen surveillé | `ExamSession`, `ExamChallenge`, `ExamParticipant` (état de la copie, sorties de page), `ExamAnswer` (dernière réponse par défi), `ExamEvent` (journal de surveillance) |
 
 Énumérations : `Role`, `AccountStatus`, `ContentStatus`, `Difficulty`, `ChallengeType`, `Subject`, `AttemptStatus`, `DuelStatus`, `ArenaStatus`, `ExamStatus`, `ExamSeatStatus`.
@@ -328,6 +331,24 @@ Pendant un examen surveillé, le navigateur de l'étudiant note chaque modificat
 | `POST /api/exams/:code/keys` | Étudiant : lots de modifications (`batches` : `challengeId`, `batchId`, `events`). Un lot renvoyé après une coupure n'est compté qu'une fois. |
 | `GET /api/exams/:code/keylog` | Enseignant : résumé par étudiant (modifications, blocs insérés, plus gros bloc) pour le tableau de la salle et l'export CSV |
 | `GET /api/exams/:code/seats/:userId/replay` | Enseignant : modifications de chaque réponse, leur analyse, sorties de page |
+
+## 6 sexies. Bibliothèque de cours
+
+Les enseignants (et les administrateurs) déposent leurs cours en PDF depuis `/enseignant/cours` : titre, auteur, matière. Le serveur extrait le texte de chaque page (`unpdf`) et l'enregistre dans la table `Course` ; le PDF est rangé dans `COURSES_DIR` (par défaut `../data/cours`, **hors du dépôt** : un cours appartient à son auteur). Les étudiants les retrouvent sur `/cours`, rangés par matière, avec une recherche dans le texte (sans tenir compte des majuscules ni des accents) qui ouvre le lecteur à la bonne page.
+
+- **Le bon cours partout** : le tuteur d'un défi utilise le cours de la matière du défi, l'Arène celui de bases de données, et l'étudiant choisit le cours dans l'assistant et dans le quiz. Le cours d'une matière est le plus ancien déposé (`courseFor` dans `courses.ts`).
+- **Masquer** un cours le retire de tout ce que voit un étudiant (liste, recherche, assistant, quiz, PDF) ; l'enseignant peut encore l'ouvrir pour le vérifier.
+- **Pages sans texte** (diapositives en image, PDF scanné) : le dépôt est accepté et l'enseignant est prévenu du nombre de pages concernées ; la recherche et l'assistant ne les voient pas.
+- **Anciens cours** : un cours préparé avec `scripts/ingest-course.ts` (`<id>.json` + `<id>.pdf` dans `COURSES_DIR`) est repris en base au démarrage de l'API, rangé en bases de données. Le script reste utilisable, mais l'envoi se fait normalement depuis le site.
+- **Fichiers** : `back/src/courses.ts` (mémoire des cours visibles, recherche, plan, citations — sans base ni réseau, testé dans `test/courses.test.ts`), `back/src/courseStore.ts` (lecture en base, reprise des anciens cours, extraction du texte), `back/src/library.ts` (routes).
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/courses` · `GET /api/courses/search?q=` | Cours visibles · recherche dans leur texte (30 résultats au plus, 2 caractères minimum) |
+| `GET /api/courses/:id/outline` · `GET /api/courses/:id/file` | Plan (titres des diapositives) · le PDF |
+| `GET /api/courses/manage` | Enseignant : tous les cours, masqués compris |
+| `POST /api/courses/upload?title=&author=&subject=` | Enseignant : dépôt, corps = le PDF brut (`Content-Type: application/pdf`, 30 Mo au plus, limite reprise dans nginx) |
+| `PATCH /api/courses/:id` · `DELETE /api/courses/:id` | Enseignant : modifier (visible, titre, auteur, matière) · supprimer (avec le PDF) |
 
 ## 6 quinquies. Personnage (cosmétiques)
 
