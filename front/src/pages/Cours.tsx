@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { api, useApi } from '../api';
+import { useApi } from '../api';
+import { useCourseSearch } from '../courseSearch';
 import CoursePanel, { type CourseInfo } from '../components/CoursePanel';
 import PageState from '../components/PageState';
 import SubjectLogo from '../components/SubjectLogo';
@@ -9,42 +10,13 @@ import { Breadcrumb, PageTitle, inputClass } from '../components/ui';
 import { subjects } from '../subjects';
 import type { Subject } from '../types';
 
-interface Hit {
-  id: string;
-  title: string;
-  page: number;
-  snippet: string;
-}
-
 /** Bibliothèque : tous les cours déposés par les enseignants, par matière, avec une recherche dans leur texte. */
 export default function Cours() {
   const list = useApi<{ items: CourseInfo[] }>('/courses');
   const navigate = useNavigate();
   const [q, setQ] = useState('');
-  const [hits, setHits] = useState<Hit[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const { hits, searching } = useCourseSearch(q);
   const [open, setOpen] = useState<{ course: CourseInfo; page: number } | null>(null);
-
-  // Recherche à partir de 2 caractères, 300 ms après la dernière frappe.
-  useEffect(() => {
-    const text = q.trim();
-    if (text.length < 2) {
-      setHits(null);
-      return;
-    }
-    let cancelled = false;
-    const t = window.setTimeout(() => {
-      setSearching(true);
-      api<{ items: Hit[] }>(`/courses/search?q=${encodeURIComponent(text)}`)
-        .then((r) => !cancelled && setHits(r.items))
-        .catch(() => !cancelled && setHits([]))
-        .finally(() => !cancelled && setSearching(false));
-    }, 300);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [q]);
 
   const items = list.data?.items ?? [];
   const byId = new Map(items.map((c) => [c.id, c]));

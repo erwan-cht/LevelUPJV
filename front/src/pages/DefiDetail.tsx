@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Sparkles, Star, XCircle } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Lock, Sparkles, Star, XCircle } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import CodeEditor, { languageForSubject } from '../components/CodeEditor';
 import CounterexamplePanel, { type Counterexample } from '../components/CounterexamplePanel';
 import PageState from '../components/PageState';
 import SubjectLogo from '../components/SubjectLogo';
-import CourseDrawer from '../components/CourseDrawer';
+import CourseLibraryDrawer, { type CourseView } from '../components/CourseLibraryDrawer';
 import { confetti } from '../fx/confetti';
 import { sfx } from '../fx/sound';
 import SqlVisualizer, { type CourseRef, type TutorReply, type VizResult } from '../components/SqlVisualizer';
@@ -40,6 +40,8 @@ interface ChallengeDetail {
   /** Défi déjà réussi : les indices ne sont plus proposés. */
   solved: boolean;
   hints: { level: number; cost: number; text: string | null }[];
+  /** Cours de la matière et page la plus proche de l'énoncé (null : aucun cours pour cette matière). */
+  course: { id: string; page: number } | null;
 }
 
 interface AttemptResponse {
@@ -96,7 +98,9 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
   const [seconds, setSeconds] = useState(0);
   const [problem, setProblem] = useState('');
   const [viz, setViz] = useState<(VizResult & { id: number; query: string; counter: boolean }) | null>(null);
-  const [courseView, setCourseView] = useState<{ course: CourseRef; page: number } | null>(null);
+  // Le cours garde sa page d'un affichage à l'autre : on le referme et on le rouvre là où on l'avait laissé.
+  const [courseView, setCourseView] = useState<CourseView>({ id: challenge.course?.id ?? null, page: challenge.course?.page ?? 1 });
+  const [courseOpen, setCourseOpen] = useState(false);
   const [validated, setValidated] = useState('');
   const navigate = useNavigate();
 
@@ -215,6 +219,9 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
             label="Tentative"
             value={challenge.maxAttempts === null ? `${attempts + 1}` : `${Math.min(attempts + 1, challenge.maxAttempts)} / ${challenge.maxAttempts}`}
           />
+          <button onClick={() => setCourseOpen(true)} className={`${buttonOutline} px-3 py-1.5 text-xs`} aria-haspopup="dialog">
+            <BookOpen className="h-4 w-4" /> Cours
+          </button>
           <button onClick={toggleFav} aria-pressed={fav} aria-label="Favori">
             <Star className={`h-6 w-6 ${fav ? 'fill-navy text-navy' : 'text-muted'}`} />
           </button>
@@ -304,7 +311,10 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
                 const res = await api<{ tutor: TutorReply | null; course: CourseRef | null }>(`/challenges/${challenge.id}/tutor`, { body: { query: viz.query, ...(viz.counter ? { counterexample: true } : {}) } });
                 return res.tutor && { ...res.tutor, course: res.course };
               }}
-              onOpenCourse={(course, page) => setCourseView({ course, page })}
+              onOpenCourse={(course, page) => {
+                setCourseView({ id: course.id, page });
+                setCourseOpen(true);
+              }}
             />
           )}
         </div>
@@ -413,13 +423,12 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
       </section>
       )}
 
-      {courseView && (
-        <CourseDrawer
-          course={{ id: courseView.course.id, title: courseView.course.title, author: courseView.course.author, pages: courseView.course.total }}
-          page={courseView.page}
-          onPage={(page) => setCourseView((v) => v && { ...v, page })}
-          onClose={() => setCourseView(null)}
-          onExplain={(n) => navigate('/assistant', { state: { ask: `Explique-moi la diapositive p. ${n} du cours, simplement et avec un exemple.` } })}
+      {courseOpen && (
+        <CourseLibraryDrawer
+          view={courseView}
+          onView={setCourseView}
+          onClose={() => setCourseOpen(false)}
+          onExplain={(course, n) => navigate('/assistant', { state: { course, page: n, ask: `Explique-moi la diapositive p. ${n} du cours, simplement et avec un exemple.` } })}
         />
       )}
     </div>
