@@ -90,6 +90,79 @@ export function searchCourses(list: Course[], q: string, max = 30): { id: string
   return out;
 }
 
+/** Mots trop courants dans un énoncé pour désigner une notion du cours. */
+const COMMON = new Set(
+  'les des une est par sur qui que aux son ses pas ont avec dans pour leur leurs entre deux celle celles celui ceux dessus dessous cette cela sont dont tous toute toutes tout plus moins sans aussi elle elles mais comme quel quelle quels quelles affiche afficher donne donner retourne retourner renvoie liste lister trouve trouver retrouve retrouver ecris ecrire calcule calculer requete requetes simple exemple exercice'.split(' '),
+);
+
+/** Mots d'un énoncé qui désignent une notion SQL sans la nommer (« pour chaque » → GROUP BY). */
+const NOTIONS: Record<string, string[]> = {
+  chaque: ['group'],
+  combien: ['count'],
+  compte: ['count'],
+  compter: ['count'],
+  nombre: ['count'],
+  moyenne: ['avg'],
+  total: ['sum'],
+  somme: ['sum'],
+  tri: ['order'],
+  trie: ['order'],
+  triee: ['order'],
+  trier: ['order'],
+  jointure: ['join', 'jointure'],
+  join: ['join', 'jointure'],
+};
+
+/** Notions SQL : un énoncé qui en cite une (ou un mot qui y mène) vise d'abord la diapositive qui l'explique. */
+const SQL_NOTIONS = new Set([
+  ...Object.values(NOTIONS).flat(),
+  ...'select where from group order having count sum avg min max distinct union intersect except join inner left right outer insert update delete create alter drop view index null like between exists'.split(' '),
+]);
+
+/** Mots significatifs d'un texte, repliés et sans pluriel simple (« Jointures » → « jointure »). */
+function keywords(text: string, expand = false): Set<string> {
+  const out = new Set<string>();
+  for (const w of fold(text).split(/[^a-z0-9]+/)) {
+    const word = w.length > 4 ? w.replace(/[sx]$/, '') : w;
+    if (expand) for (const n of NOTIONS[word] ?? []) out.add(n);
+    if (word.length >= 3 && !COMMON.has(word) && !COMMON.has(w)) out.add(word);
+  }
+  return out;
+}
+
+/** Diapositive de plan : elle cite toutes les notions sans en expliquer aucune. */
+const isPlan = (title: string) => /^(plan|sommaire|table des mati)/.test(fold(title));
+
+/**
+ * Page du cours la plus proche d'un texte (l'énoncé d'un défi) : celle qui partage le plus de mots significatifs avec lui,
+ * une notion SQL comptant quatre fois plus qu'un mot ordinaire, et un mot du titre de la diapositive deux fois et demie plus que
+ * dans son texte. Les mots de `focus` (le titre du défi, résumé par l'enseignant) comptent double d'une notion.
+ * À égalité, la première ; sans rien en commun, la page 1.
+ */
+export function bestPage(c: Course, text: string, focus = ''): number {
+  const key = keywords(focus, true);
+  const wanted = new Set([...keywords(text, true), ...key]);
+  if (wanted.size === 0) return 1;
+  let best = 1;
+  let bestScore = 0;
+  c.pages.forEach((page, i) => {
+    const first = page.split('\n')[0] ?? '';
+    if (isPlan(first.trim())) return;
+    const title = keywords(first);
+    const body = keywords(page);
+    let score = 0;
+    for (const w of wanted) {
+      const weight = key.has(w) ? 8 : SQL_NOTIONS.has(w) ? 4 : 1;
+      score += title.has(w) ? weight * 2.5 : body.has(w) ? weight : 0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = i + 1;
+    }
+  });
+  return best;
+}
+
 /** Identifiant public d'un cours, tiré de son titre, unique parmi `taken`. */
 export function slugify(title: string, taken: Set<string>): string {
   const base = fold(title).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36).replace(/-+$/, '') || 'cours';

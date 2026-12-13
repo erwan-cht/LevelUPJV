@@ -21,7 +21,7 @@ import { tutor } from './tutor.js';
 import { chatRouter } from './chat.js';
 import { libraryRouter } from './library.js';
 import { LUCKY_MESSAGE, counterMode, counterView, hunt, type Counterexample } from './counterexample.js';
-import { courseFor, pagesForStep, type Subject } from './courses.js';
+import { bestPage, courseFor, pagesForStep, type Subject } from './courses.js';
 import { duelsRouter } from './duels.js';
 import { cosmeticsRouter } from './cosmetics.js';
 import { profileRouter } from './profile.js';
@@ -307,6 +307,7 @@ api.get('/challenges/:id', requireAuth('STUDENT'), async (req, res) => {
   const unlocked = new Set(hints.map((h) => h.level));
   const settings = settingsOf(c);
   const solved = passedCount > 0;
+  const course = courseFor(c.subject as Subject);
 
   res.json({
     id: c.id,
@@ -329,6 +330,8 @@ api.get('/challenges/:id', requireAuth('STUDENT'), async (req, res) => {
     // Une fois le défi réussi, les indices ne sont plus accessibles.
     // Sinon, le texte d'un indice n'est envoyé que s'il a déjà été débloqué.
     hints: solved ? [] : HINTS.map((h) => ({ level: h.level, cost: h.cost, text: unlocked.has(h.level) ? h.text : null })),
+    // Cours de la matière, ouvert à la page la plus proche de l'énoncé (l'étudiant peut ensuite lire n'importe quel cours).
+    course: course && { id: course.id, page: bestPage(course, c.statement, c.title) },
   });
 });
 

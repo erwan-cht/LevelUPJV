@@ -32,7 +32,7 @@ fs.writeFileSync(
 fs.writeFileSync(path.join(dir, 'sql.pdf'), '%PDF-1.4');
 fs.writeFileSync(path.join(dir, 'sans-pdf.json'), JSON.stringify({ id: 'sans-pdf', title: 'x', author: 'y', pages: ['a'] }));
 fs.writeFileSync(path.join(dir, 'casse.json'), '{pas du json');
-const { courses, setCourses, readCourseDir, getCourse, courseFor, courseContext, outline, sanitizeCitations, searchCourses, slugify } = await import(
+const { courses, setCourses, readCourseDir, getCourse, courseFor, courseContext, outline, sanitizeCitations, searchCourses, slugify, bestPage } = await import(
   '../src/courses.js'
 );
 
@@ -112,4 +112,26 @@ test('identifiant d’un cours tiré de son titre', () => {
   assert.equal(slugify('SQL', new Set(['sql', 'sql-2'])), 'sql-3');
   assert.equal(slugify('!!!', new Set()), 'cours');
   assert.ok(slugify('x'.repeat(100), new Set()).length <= 40);
+});
+
+test('page du cours la plus proche d’un énoncé', () => {
+  const sql = getCourse('sql')!;
+  assert.equal(bestPage(sql, 'Affiche la note moyenne de chaque classe (GROUP BY), en ne gardant que celles au-dessus de 10 avec HAVING.'), 7);
+  assert.equal(bestPage(sql, 'Jointures. Retrouve le nom des clients avec leurs commandes : une jointure entre deux tables.'), 4);
+  assert.equal(bestPage(sql, 'Trie les élèves par nom (ORDER BY).'), 8);
+  // Les mots de tous les jours mènent à la notion SQL.
+  assert.equal(bestPage(sql, 'Pour chaque ville, calcule le montant total.'), 7);
+  assert.equal(bestPage(sql, 'Liste les produits, triés par prix.'), 8);
+  // Une notion SQL pèse plus qu'un mot de l'énoncé présent par hasard dans un titre (ici le nom d'une ville).
+  const withCity = { ...sql, pages: ['IUT Info Amiens\nBienvenue', ...sql.pages] };
+  assert.equal(bestPage(withCity, 'Combien de clients habitent à Amiens ? Utilise HAVING si besoin.'), 8);
+  // Le titre du défi, résumé par l'enseignant, l'emporte sur un détail de l'énoncé.
+  assert.equal(bestPage(sql, 'Liste les clients et leurs commandes, triés par nom.', 'Jointures'), 4);
+  assert.equal(bestPage(sql, 'Liste les clients et leurs commandes.', 'LEFT JOIN'), 4);
+  // Le plan du cours cite toutes les notions : il n'est jamais choisi.
+  const withPlan = { ...sql, pages: ['Plan du cours\nSELECT WHERE Jointure GROUP BY ORDER BY HAVING', ...sql.pages] };
+  assert.equal(bestPage(withPlan, 'Jointure entre deux tables'), 5);
+  // Rien en commun : première page.
+  assert.equal(bestPage(sql, 'zzz qqq'), 1);
+  assert.equal(bestPage(sql, ''), 1);
 });
