@@ -351,6 +351,25 @@ Les enseignants (et les administrateurs) déposent leurs cours en PDF depuis `/e
 | `POST /api/courses/upload?title=&author=&subject=` | Enseignant : dépôt, corps = le PDF brut (`Content-Type: application/pdf`, 30 Mo au plus, limite reprise dans nginx) |
 | `PATCH /api/courses/:id` · `DELETE /api/courses/:id` | Enseignant : modifier (visible, titre, auteur, matière) · supprimer (avec le PDF) |
 
+## 6 septies. Examens prévus (calendrier)
+
+Le calendrier des examens à venir : DS sur papier, examens sur le site, oraux, rendus de projet. L'étudiant le consulte sur `/calendrier` (menu Examens), et les trois prochains apparaissent sur son accueil. L'enseignant le gère sur `/enseignant/calendrier`, l'administrateur sur `/admin/calendrier`.
+
+- **Deux façons d'ajouter un examen** : l'enseignant l'ajoute directement (validé tout de suite), ou un étudiant le propose pour son groupe ou sa promo. Une proposition reste visible de son seul auteur jusqu'à ce qu'un enseignant la valide (éventuellement après correction) ou la refuse (avec un motif facultatif). Un étudiant a au plus 5 propositions en attente.
+- **Visibilité** : un étudiant voit les examens validés de sa promo, ceux de toute la promo et ceux de son groupe. Les examens terminés disparaissent.
+- **Droits** : un enseignant gère les examens des promos où il a un groupe (`Group.teacherId`), l'administrateur toutes les promos. Le nom de l'étudiant qui propose n'est montré qu'aux enseignants.
+- **Lien avec les examens surveillés** : aucun pour l'instant. Un examen prévu « sur le site » est une entrée du calendrier ; l'enseignant lance l'examen surveillé le jour venu, comme avant.
+- **Fichiers** : `back/src/plannedExamLogic.ts` (formulaire, visibilité, droits, sans base ni réseau, testé dans `test/plannedExamLogic.test.ts`), `back/src/plannedExams.ts` (routes), table `PlannedExam`. Front : `components/PlannedExams.tsx` (formulaire et affichage communs), `pages/Calendrier.tsx`, `pages/teacher/ExamensPrevus.tsx`, `components/UpcomingExams.tsx`.
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/planned-exams` | Étudiant : examens à venir de sa promo et de son groupe, et ses propositions |
+| `POST /api/planned-exams` | Étudiant : proposer (`title`, `subject`, `kind`, `startsAt`, `durationMin`, `room`, `program`, `wholePromo`) |
+| `GET /api/planned-exams/manage` | Enseignant : promos et groupes gérés, propositions en attente, examens à venir |
+| `POST /api/planned-exams/manage` | Enseignant : ajouter un examen validé (mêmes champs, plus `promo` et `groupId`) |
+| `PATCH /api/planned-exams/:id` | Enseignant : modifier, `action: 'approve'` pour valider, `action: 'reject'` et `reason` pour refuser |
+| `DELETE /api/planned-exams/:id` | Enseignant de la promo, ou l'étudiant pour sa proposition non validée |
+
 ## 6 quinquies. Personnage (cosmétiques)
 
 Chaque étudiant a un personnage, façon Kahoot : un **skin** (la base), un **chapeau ou casque**, une **tenue** et un **fond** (couleur, puis designs), choisis sur `/personnage` (menu du compte → « Mon personnage »). Il s'affiche dans l'en-tête, sur l'accueil et sur le profil. Une photo de profil, si elle existe, reste affichée tant que l'étudiant ne choisit pas « Afficher mon personnage à la place de ma photo ».

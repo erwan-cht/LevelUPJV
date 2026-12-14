@@ -5,6 +5,7 @@ import Badges from '../components/Badges';
 import Ranking from '../components/Ranking';
 import DailyObjectives from '../components/DailyObjectives';
 import DuelBanner from '../components/DuelBanner';
+import UpcomingExams from '../components/UpcomingExams';
 import PageState from '../components/PageState';
 import { useApi } from '../api';
 import { subjectStyles } from '../subjects';
@@ -81,6 +82,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
           <Badges badges={data.badges} next={data.nextBadge} />
         </div>
         <aside className="min-w-0 space-y-5">
+          <UpcomingExams />
           <Ranking promo={withMe(data.promoRanking)} groupe={withMe(data.groupRanking)} />
           <DailyObjectives objectives={data.dailyObjectives} streak={data.streak} streakDays={data.streakDays} />
         </aside>

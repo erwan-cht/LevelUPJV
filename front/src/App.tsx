@@ -14,6 +14,8 @@ import Assistant from './pages/Assistant';
 import Classement from './pages/Classement';
 import ArbreCompetences from './pages/Competences';
 import Connexion from './pages/Connexion';
+import Calendrier from './pages/Calendrier';
+import ExamensPrevus from './pages/teacher/ExamensPrevus';
 import Cours from './pages/Cours';
 import Dashboard from './pages/Dashboard';
 import DefiDetail from './pages/DefiDetail';
@@ -54,6 +56,7 @@ export default function App() {
         <Route path="duels" element={<Duels />} />
         <Route path="duels/:id" element={<DuelLive />} />
         <Route path="cours" element={<Cours />} />
+        <Route path="calendrier" element={<Calendrier />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="quiz" element={<Quiz />} />
         <Route path="arene" element={<ArenaJoin />} />
@@ -76,6 +79,7 @@ export default function App() {
         <Route path="cours" element={<CoursEnseignant />} />
         <Route path="examens" element={<Examens />} />
         <Route path="examens/:code" element={<ExamenSuivi />} />
+        <Route path="calendrier" element={<ExamensPrevus />} />
         <Route path="examens/:code/rejeu/:userId" element={<ExamenRejeu />} />
         <Route path="competences" element={<Competences />} />
         <Route path="aide" element={<Aide />} />
@@ -88,6 +92,7 @@ export default function App() {
         <Route path="promotions" element={<Promotions />} />
         <Route path="contenus" element={<Contenus />} />
         <Route path="referentiel" element={<Referentiel />} />
+        <Route path="calendrier" element={<ExamensPrevus />} />
         <Route path="parametres" element={<Parametres />} />
         <Route path="parametres/mot-de-passe" element={<MotDePasse />} />
       </Route>

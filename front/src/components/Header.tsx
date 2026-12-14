@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Bot, ChevronDown, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, CalendarDays, ChevronDown, KeyRound, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import SoundToggle from '../fx/SoundToggle';
@@ -39,7 +39,14 @@ export const studentNav: NavItem[] = [
       { label: 'Arène', to: '/arene', icon: Radio, hint: 'Rejoins une séance en direct' },
     ],
   },
-  { label: 'Examen', to: '/examen' },
+  {
+    label: 'Examens',
+    to: '/calendrier',
+    children: [
+      { label: 'Calendrier', to: '/calendrier', icon: CalendarDays, hint: 'Les examens à venir de ta promo' },
+      { label: 'Passer un examen', to: '/examen', icon: KeyRound, hint: 'Entre le code donné par ton enseignant' },
+    ],
+  },
   // « Mon profil » est dans le menu de l'avatar, à droite.
 ];
 
