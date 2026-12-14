@@ -37,6 +37,10 @@ ssh root@91.98.24.186 tail -f /root/levelupjv-deploy.log
 - Le seed (`npm run db:seed`) n'est **jamais** lancé par le déploiement.
 - Les cours (PDF) ne vont jamais dans le dépôt public : voir `back/scripts/ingest-course.ts`.
 
+## Sites des équipes de SAE
+
+Ils sont hébergés sur un autre serveur (138.201.250.158) : installation et réglages `HOSTING_*` dans `hosting/README.md`. Le déploiement automatique de LevelUPJV ne touche pas à ce serveur ; après une modification de `hosting/`, relancer `hosting/install.sh` dessus.
+
 ## Sauvegardes
 
 - Avant chaque migration : `/root/backups/levelupjv_<date>_<commit>.dump` (10 dernières).

@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { requireAuth, type AuthPayload } from './auth.js';
+import { hostingConfig, siteUrl } from './hostingLogic.js';
 import { prisma } from './db.js';
 import { underLimit } from './forumLogic.js';
 import { generate } from './llm.js';
@@ -415,6 +416,8 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
   const lastOf = new Map(lastStudent.map((r) => [r.teamId, r._max.createdAt]));
   const commitStats = await prisma.saeCommit.groupBy({ by: ['teamId'], where: { team: { saeId: sae.id } }, _count: { _all: true }, _max: { committedAt: true } });
   const commitsOf = new Map(commitStats.map((r) => [r.teamId, { count: r._count._all, last: r._max.committedAt }]));
+  const hosting = hostingConfig(process.env);
+  const online = new Set((await prisma.saeDeploy.findMany({ where: { team: { saeId: sae.id }, kind: { not: null } }, select: { teamId: true }, distinct: ['teamId'] })).map((d) => d.teamId));
   const rubric = (full.rubric as { label: string; points: number }[]) ?? [];
   const assigned = new Set(full.teams.flatMap((t) => t.members.map((m) => m.userId)));
   const students = await prisma.user.findMany({
@@ -454,6 +457,7 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
         grade: gradeTotal(rubric, (t.grades as Record<string, number> | null) ?? null),
         commits: commitsOf.get(t.id)?.count ?? 0,
         lastCommitAt: commitsOf.get(t.id)?.last?.toISOString() ?? null,
+        siteUrl: hosting && online.has(t.id) ? siteUrl(hosting.publicUrl, t.id) : null,
         alerts: teamAlerts({ phase, startsAt: full.startsAt, lastStudentAt: last, memberCount: t.members.length, commits: commitsOf.get(t.id)?.count ?? 0 }, now),
       };
     }),

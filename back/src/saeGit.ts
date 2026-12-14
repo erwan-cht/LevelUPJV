@@ -15,6 +15,7 @@ import { prisma } from './db.js';
 import { attribute, contributions, gitAccess, LOG_FORMAT, parseBasicAuth, parseCgiHead, parseGitRequest, parseLog, safeRepoPath } from './gitLogic.js';
 import { generate, providerInUse } from './llm.js';
 import { canManage, teamFor } from './sae.js';
+import { deploySite, removeSite } from './saeHosting.js';
 import { saePhase } from './saeLogic.js';
 
 export const reposDir = (): string => path.resolve(process.env.REPOS_DIR ?? '../data/repos');
@@ -48,6 +49,7 @@ export async function ensureRepo(teamId: number): Promise<string> {
 
 export async function removeRepo(teamId: number) {
   await rm(safeRepoPath(reposDir(), teamId), { recursive: true, force: true });
+  void removeSite(teamId);
 }
 
 const repoExists = (teamId: number) => existsSync(path.join(safeRepoPath(reposDir(), teamId), 'HEAD'));
@@ -167,6 +169,8 @@ async function afterPush(teamId: number, pusherId: number, dir: string, before: 
     const base = from ?? (before.get('refs/heads/main') ? (await git(dir, ['merge-base', to, before.get('refs/heads/main')!]).catch(() => '')).trim() || null : null);
     const push = await prisma.saePush.create({ data: { teamId, userId: pusherId, ref: ref.slice('refs/heads/'.length), fromSha: base, toSha: to, commitCount: count } });
     if (count > 0) void review(push.id, teamId, dir, base, to).catch((e) => console.error('[git] relecture', e));
+    // La branche main est mise en ligne sur le serveur des sites.
+    if (ref === 'refs/heads/main') void deploySite(teamId, to, pusherId).catch((e) => console.error('[hébergement]', e));
   }
 }
 

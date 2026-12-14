@@ -188,6 +188,7 @@ model User {
   saeMessages       SaeMessage[]
   saeCommits        SaeCommit[]            @relation("SaeCommitAuthor")
   saePushes         SaePush[]              @relation("SaePusher")
+  saeDeploys        SaeDeploy[]            @relation("SaeDeployer")
 
   @@index([groupId])
   @@index([role, status])
@@ -865,6 +866,7 @@ model SaeTeam {
   messages       SaeMessage[]
   commits        SaeCommit[]
   pushes         SaePush[]
+  deploys        SaeDeploy[]
   /// Ce que le client retient (décisions prises, exigences en cours), mis à jour par l'IA.
   memory         String          @default("")
   /// Notes par critère de la grille : { "0": 4, "1": 3 }.
@@ -939,6 +941,25 @@ model SaePush {
   reviewStatus String   @default("none")
   review       String?
   createdAt    DateTime @default(now())
+
+  @@index([teamId, createdAt])
+}
+
+/// Mise en ligne du site d'une équipe sur le serveur d'hébergement (branche main).
+model SaeDeploy {
+  id         Int       @id @default(autoincrement())
+  teamId     Int
+  team       SaeTeam   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId     Int?
+  user       User?     @relation("SaeDeployer", fields: [userId], references: [id], onDelete: SetNull)
+  sha        String
+  /// running, ok (en ligne), failed (rien n'a changé ou le serveur ne démarre pas).
+  status     String    @default("running")
+  /// static, php ou node
+  kind       String?
+  log        String    @default("")
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
 
   @@index([teamId, createdAt])
 }
