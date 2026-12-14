@@ -14,6 +14,16 @@ out="$BACKUPS/levelupjv_nightly_$(date +%Y%m%d).dump"
 if sudo -u postgres pg_dump levelupjv -Fc -f "$tmp" 2>> "$LOG" && mv "$tmp" "$out"; then
   ls -1t "$BACKUPS"/levelupjv_nightly_*.dump | tail -n +15 | xargs -r rm -f
   echo "[$(date '+%F %T')] OK $(basename "$out") ($(du -h "$out" | cut -f1))" >> "$LOG"
+  # Dépôts git des équipes de SAE (quelques Mo par équipe).
+  REPOS=${REPOS_DIR:-/root/levelupjv/data/repos}
+  if [ -d "$REPOS" ]; then
+    repos_out="$BACKUPS/levelupjv_repos_$(date +%Y%m%d).tar.gz"
+    if tar -czf "$repos_out" -C "$(dirname "$REPOS")" "$(basename "$REPOS")" 2>> "$LOG"; then
+      ls -1t "$BACKUPS"/levelupjv_repos_*.tar.gz | tail -n +15 | xargs -r rm -f
+    else
+      echo "[$(date '+%F %T')] ÉCHEC de l'archive des dépôts git" >> "$LOG"
+    fi
+  fi
 else
   echo "[$(date '+%F %T')] ÉCHEC de la sauvegarde" >> "$LOG"
   rm -f "$tmp"

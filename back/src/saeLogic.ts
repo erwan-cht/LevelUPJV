@@ -200,7 +200,7 @@ export function toTurns(messages: { author: 'STUDENT' | 'CLIENT' | 'TEACHER'; bo
 const DAY = 86_400_000;
 
 /** Alertes de suivi d'une équipe pour l'enseignant (le jalon proche, commun à toutes, est affiché une fois pour la SAE). */
-export function teamAlerts(t: { phase: Phase; startsAt: Date; lastStudentAt: Date | null; memberCount: number }, now: Date): string[] {
+export function teamAlerts(t: { phase: Phase; startsAt: Date; lastStudentAt: Date | null; memberCount: number; commits?: number }, now: Date): string[] {
   if (t.phase !== 'running') return [];
   const alerts: string[] = [];
   if (t.memberCount === 0) alerts.push('Aucun membre');
@@ -210,6 +210,7 @@ export function teamAlerts(t: { phase: Phase; startsAt: Date; lastStudentAt: Dat
     const days = Math.floor((now.getTime() - t.lastStudentAt.getTime()) / DAY);
     if (days >= 5) alerts.push(`Inactive depuis ${days} jours`);
   }
+  if (t.commits === 0 && now.getTime() - t.startsAt.getTime() > 7 * DAY) alerts.push('Aucun commit');
   return alerts;
 }
 

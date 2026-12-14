@@ -120,6 +120,10 @@ test('teamAlerts', () => {
   assert.deepEqual(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 3 }, now), []);
   assert.ok(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 0 }, now).some((x) => /membre/i.test(x)));
   assert.deepEqual(teamAlerts({ phase: 'upcoming', startsAt: start, lastStudentAt: null, memberCount: 3 }, now), []);
+  // Dépôt git vide une semaine après le début.
+  assert.ok(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 3, commits: 0 }, now).includes('Aucun commit'));
+  assert.deepEqual(teamAlerts({ phase: 'running', startsAt: new Date('2027-01-08T00:00:00Z'), lastStudentAt: now, memberCount: 3, commits: 0 }, now), []);
+  assert.deepEqual(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 3, commits: 4 }, now), []);
 });
 
 test('gradeTotal : bornes et critères absents', () => {

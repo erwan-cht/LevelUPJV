@@ -186,6 +186,8 @@ model User {
   saesAuthored      Sae[]                  @relation("SaeAuthor")
   saeTeams          SaeTeamMember[]
   saeMessages       SaeMessage[]
+  saeCommits        SaeCommit[]            @relation("SaeCommitAuthor")
+  saePushes         SaePush[]              @relation("SaePusher")
 
   @@index([groupId])
   @@index([role, status])
@@ -861,6 +863,8 @@ model SaeTeam {
   group          Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
   members        SaeTeamMember[]
   messages       SaeMessage[]
+  commits        SaeCommit[]
+  pushes         SaePush[]
   /// Ce que le client retient (décisions prises, exigences en cours), mis à jour par l'IA.
   memory         String          @default("")
   /// Notes par critère de la grille : { "0": 4, "1": 3 }.
@@ -896,5 +900,45 @@ model SaeMessage {
   createdAt DateTime  @default(now())
 
   @@unique([teamId, eventId])
+  @@index([teamId, createdAt])
+}
+
+/// Commit du dépôt git d'une équipe, relevé après chaque push.
+model SaeCommit {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        SaeTeam  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sha         String
+  authorName  String
+  authorEmail String
+  /// Membre auquel le commit est attribué (e-mail, nom, ou celui qui l'a poussé).
+  userId      Int?
+  user        User?    @relation("SaeCommitAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  message     String
+  committedAt DateTime
+  additions   Int      @default(0)
+  deletions   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@unique([teamId, sha])
+  @@index([teamId, committedAt])
+}
+
+/// Push sur une branche du dépôt d'une équipe, avec la relecture du code par l'IA.
+model SaePush {
+  id           Int      @id @default(autoincrement())
+  teamId       Int
+  team         SaeTeam  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId       Int?
+  user         User?    @relation("SaePusher", fields: [userId], references: [id], onDelete: SetNull)
+  ref          String
+  fromSha      String?
+  toSha        String
+  commitCount  Int      @default(0)
+  /// none : pas de relecture ; pending : en cours ; done ; failed (IA indisponible).
+  reviewStatus String   @default("none")
+  review       String?
+  createdAt    DateTime @default(now())
+
   @@index([teamId, createdAt])
 }

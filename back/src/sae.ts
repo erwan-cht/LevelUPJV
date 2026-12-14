@@ -42,7 +42,7 @@ async function managedPromos(a: AuthPayload): Promise<Set<string>> {
   const groups = await prisma.group.findMany({ where: a.role === 'ADMIN' ? {} : { teacherId: a.sub }, select: { promo: true }, distinct: ['promo'] });
   return new Set(groups.map((g) => g.promo));
 }
-const canManage = async (a: AuthPayload, sae: { promo: string; authorId: number }) => isStaff(a) && (sae.authorId === a.sub || (await managedPromos(a)).has(sae.promo));
+export const canManage = async (a: AuthPayload, sae: { promo: string; authorId: number }) => isStaff(a) && (sae.authorId === a.sub || (await managedPromos(a)).has(sae.promo));
 
 // ───────────── Équipe : accès, événements, client IA ─────────────
 
@@ -54,7 +54,7 @@ const teamInclude = {
 type TeamFull = Prisma.SaeTeamGetPayload<{ include: typeof teamInclude }>;
 
 /** L'équipe, si ce lecteur y a accès : membre d'une SAE publiée, ou enseignant qui gère la SAE. */
-async function teamFor(req: Request): Promise<{ team: TeamFull; manager: boolean } | null> {
+export async function teamFor(req: Request): Promise<{ team: TeamFull; manager: boolean } | null> {
   const id = ID(req.params.id);
   const team = id ? await prisma.saeTeam.findUnique({ where: { id }, include: teamInclude }) : null;
   if (!team) return null;
@@ -413,6 +413,8 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
   const phase = saePhase(full, now);
   const lastStudent = await prisma.saeMessage.groupBy({ by: ['teamId'], where: { team: { saeId: sae.id }, author: 'STUDENT' }, _max: { createdAt: true } });
   const lastOf = new Map(lastStudent.map((r) => [r.teamId, r._max.createdAt]));
+  const commitStats = await prisma.saeCommit.groupBy({ by: ['teamId'], where: { team: { saeId: sae.id } }, _count: { _all: true }, _max: { committedAt: true } });
+  const commitsOf = new Map(commitStats.map((r) => [r.teamId, { count: r._count._all, last: r._max.committedAt }]));
   const rubric = (full.rubric as { label: string; points: number }[]) ?? [];
   const assigned = new Set(full.teams.flatMap((t) => t.members.map((m) => m.userId)));
   const students = await prisma.user.findMany({
@@ -450,7 +452,9 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
         studentMessages: t._count.messages,
         lastStudentAt: last?.toISOString() ?? null,
         grade: gradeTotal(rubric, (t.grades as Record<string, number> | null) ?? null),
-        alerts: teamAlerts({ phase, startsAt: full.startsAt, lastStudentAt: last, memberCount: t.members.length }, now),
+        commits: commitsOf.get(t.id)?.count ?? 0,
+        lastCommitAt: commitsOf.get(t.id)?.last?.toISOString() ?? null,
+        alerts: teamAlerts({ phase, startsAt: full.startsAt, lastStudentAt: last, memberCount: t.members.length, commits: commitsOf.get(t.id)?.count ?? 0 }, now),
       };
     }),
     unassigned: students.filter((s) => !assigned.has(s.id)).map((s) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, group: s.group?.name ?? null })),
@@ -510,7 +514,10 @@ saeRouter.delete('/sae/manage/:id', staff, async (req, res) => {
     res.status(409).json({ error: 'Des équipes ont déjà échangé avec le client : archive la SAE plutôt que de la supprimer.' });
     return;
   }
+  const teams = await prisma.saeTeam.findMany({ where: { saeId: sae.id }, select: { id: true } });
   await prisma.sae.delete({ where: { id: sae.id } });
+  const { removeRepo } = await import('./saeGit.js');
+  await Promise.all(teams.map((t) => removeRepo(t.id)));
   res.status(204).end();
 });
 
@@ -520,10 +527,12 @@ saeRouter.delete('/sae/manage/:id', staff, async (req, res) => {
 saeRouter.post('/sae/manage/:id/teams', staff, async (req, res) => {
   const sae = await managedSae(req, res);
   if (!sae) return;
-  if (await prisma.saeMessage.count({ where: { team: { saeId: sae.id }, author: 'STUDENT' } })) {
+  const started = (await prisma.saeMessage.count({ where: { team: { saeId: sae.id }, author: 'STUDENT' } })) + (await prisma.saeCommit.count({ where: { team: { saeId: sae.id } } }));
+  if (started) {
     res.status(409).json({ error: 'Les équipes ont déjà commencé à travailler : déplace les étudiants un par un.' });
     return;
   }
+  const oldTeams = await prisma.saeTeam.findMany({ where: { saeId: sae.id }, select: { id: true } });
   const size = Math.min(8, Math.max(1, Number(req.body?.size) || sae.teamSize));
   const groups = await prisma.group.findMany({
     where: { id: { in: sae.groups.map((g) => g.id) } },
@@ -541,6 +550,8 @@ saeRouter.post('/sae/manage/:id/teams', staff, async (req, res) => {
     }
   });
   await prisma.sae.update({ where: { id: sae.id }, data: { teamSize: size } });
+  const { removeRepo } = await import('./saeGit.js');
+  await Promise.all(oldTeams.map((t) => removeRepo(t.id)));
   res.json({ ok: true, teams: n });
 });
 
@@ -592,6 +603,8 @@ saeRouter.delete('/sae/manage/:id/teams/:teamId', staff, async (req, res) => {
     return;
   }
   await prisma.saeTeam.delete({ where: { id: team.id } });
+  const { removeRepo } = await import('./saeGit.js');
+  await removeRepo(team.id);
   res.status(204).end();
 });
 

@@ -41,12 +41,14 @@ ssh root@91.98.24.186 tail -f /root/levelupjv-deploy.log
 
 - Avant chaque migration : `/root/backups/levelupjv_<date>_<commit>.dump` (10 dernières).
 - Toutes les nuits à 3 h 10 : `deploy/backup.sh` écrit `/root/backups/levelupjv_nightly_<date>.dump` (14 dernières), journal dans `/root/levelupjv-backup.log`.
+- Les dépôts git des équipes de SAE (`/root/levelupjv/data/repos`, réglable par `REPOS_DIR`) sont archivés chaque nuit avec la base : `/root/backups/levelupjv_repos_<date>.tar.gz` (14 dernières).
+- Le serveur doit avoir `git` installé (`apt install git`) : l'API lance `git http-backend` pour les dépôts des équipes.
 - Restauration : `sudo -u postgres pg_restore -d levelupjv --clean --if-exists <fichier>.dump`.
 - Ces sauvegardes sont sur le même serveur : pour être à l'abri d'une panne du VPS, copiez-en une de temps en temps ailleurs (`scp root@91.98.24.186:/root/backups/<fichier> .`).
 
 ## nginx
 
-Le déploiement automatique ne touche pas à nginx : après une modification de ces fichiers (dernière en date : le bloc `location /api/arena/generate`, qui laisse passer la photo d'un schéma, 6 Mo au plus), il faut les réinstaller à la main avec les commandes ci-dessous. Sans cela, l'envoi d'une photo est refusé par nginx (erreur 413), le reste du site n'est pas touché.
+Le déploiement automatique ne touche pas à nginx : après une modification de ces fichiers (dernière en date : le bloc `location /git/`, qui sert les dépôts git des équipes de SAE ; sans lui, `git clone` renvoie la page du site au lieu du dépôt), il faut les réinstaller à la main avec les commandes ci-dessous. Sans cela, l'envoi d'une photo est refusé par nginx (erreur 413), le reste du site n'est pas touché.
 
 Les fichiers de `deploy/nginx/` sont la copie de la configuration installée sur le VPS :
 
