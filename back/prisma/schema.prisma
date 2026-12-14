@@ -104,6 +104,8 @@ model Group {
   teacher      User?         @relation("TeacherGroups", fields: [teacherId], references: [id], onDelete: SetNull)
   members      User[]        @relation("GroupMembers")
   plannedExams PlannedExam[]
+  saes         Sae[]         @relation("SaeGroups")
+  saeTeams     SaeTeam[]
   createdAt    DateTime      @default(now())
 
   @@unique([promo, name])
@@ -181,6 +183,9 @@ model User {
   forumVotes        ForumVote[]
   forumFollows      ForumFollow[]
   forumReports      ForumReport[]          @relation("ForumReporter")
+  saesAuthored      Sae[]                  @relation("SaeAuthor")
+  saeTeams          SaeTeamMember[]
+  saeMessages       SaeMessage[]
 
   @@index([groupId])
   @@index([role, status])
@@ -774,4 +779,122 @@ model ForumReport {
   createdAt  DateTime     @default(now())
 
   @@index([resolvedAt, createdAt])
+}
+
+// ───────────── Simulateur de SAE ─────────────
+
+enum SaeStatus {
+  DRAFT // en préparation, invisible des étudiants
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SaeEventKind {
+  REQUIREMENT_CHANGE // le client change d'avis
+  INCIDENT // panne, bug signalé en production
+  MESSAGE // annonce simple du client
+}
+
+enum SaeAuthor {
+  STUDENT
+  CLIENT // le client joué par l'IA, ou un événement du scénario
+  TEACHER
+}
+
+/// Une SAE déposée par un enseignant : sujet, client simulé, jalons, scénario minuté et grille, pour des groupes d'une promo.
+model Sae {
+  id          Int            @id @default(autoincrement())
+  title       String
+  /// Sujet donné aux étudiants (Markdown).
+  brief       String
+  /// Fiche du client pour l'IA (entreprise, personnalité, besoins cachés) : jamais montrée aux étudiants.
+  clientBrief String
+  clientName  String         @default("Le client")
+  promo       String
+  groups      Group[]        @relation("SaeGroups")
+  authorId    Int
+  author      User           @relation("SaeAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  status      SaeStatus      @default(DRAFT)
+  startsAt    DateTime
+  endsAt      DateTime
+  teamSize    Int            @default(3)
+  /// Grille d'évaluation : [{ label, points }].
+  rubric      Json           @default("[]")
+  milestones  SaeMilestone[]
+  events      SaeEvent[]
+  teams       SaeTeam[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model SaeMilestone {
+  id          Int      @id @default(autoincrement())
+  saeId       Int
+  sae         Sae      @relation(fields: [saeId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @default("")
+  dueAt       DateTime
+}
+
+/// Événement du scénario : il arrive à la même date pour toutes les équipes de la SAE.
+model SaeEvent {
+  id         Int          @id @default(autoincrement())
+  saeId      Int
+  sae        Sae          @relation(fields: [saeId], references: [id], onDelete: Cascade)
+  at         DateTime
+  kind       SaeEventKind
+  title      String
+  /// Message du client aux équipes, tel quel.
+  message    String
+  /// Consigne cachée pour l'IA à partir de cette date (ex. « tu exiges maintenant un mode sombre »).
+  clientNote String       @default("")
+  messages   SaeMessage[]
+}
+
+/// Une équipe d'étudiants sur une SAE, avec sa conversation et la mémoire du client.
+model SaeTeam {
+  id             Int             @id @default(autoincrement())
+  saeId          Int
+  sae            Sae             @relation(fields: [saeId], references: [id], onDelete: Cascade)
+  name           String
+  groupId        Int?
+  group          Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  members        SaeTeamMember[]
+  messages       SaeMessage[]
+  /// Ce que le client retient (décisions prises, exigences en cours), mis à jour par l'IA.
+  memory         String          @default("")
+  /// Notes par critère de la grille : { "0": 4, "1": 3 }.
+  grades         Json?
+  gradeComment   String          @default("")
+  lastActivityAt DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@unique([saeId, name])
+}
+
+model SaeTeamMember {
+  teamId Int
+  team   SaeTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Dernière lecture de la conversation : les messages plus récents du client sont signalés.
+  lastSeenAt DateTime @default(now())
+
+  @@id([teamId, userId])
+}
+
+model SaeMessage {
+  id        Int       @id @default(autoincrement())
+  teamId    Int
+  team      SaeTeam   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  author    SaeAuthor
+  userId    Int?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String
+  eventId   Int?
+  event     SaeEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+
+  @@unique([teamId, eventId])
+  @@index([teamId, createdAt])
 }
