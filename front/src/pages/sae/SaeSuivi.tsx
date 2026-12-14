@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, Archive, ArrowLeft, ArrowRight, CheckCircle2, Clock, Flag, MessageSquare, Pencil, Plus, Send, Settings2, Star, Trash2, Undo2, Users } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowLeft, ArrowRight, CheckCircle2, Clock, Flag, GitCommitHorizontal, MessageSquare, Pencil, Plus, Send, Settings2, Star, Trash2, Undo2, Users } from 'lucide-react';
 import { api, useApi } from '../../api';
 import PageState from '../../components/PageState';
 import { ClientAvatar, MemberStack, PhaseBadge, StatusBadge, TimeProgress, countdown, eventKindLabel, formatDateTime, type EventKind, type Phase, type SaeStatus } from '../../components/sae/saeShared';
@@ -14,6 +14,8 @@ interface Team {
   members: { id: number; name: string }[];
   studentMessages: number;
   lastStudentAt: string | null;
+  commits: number;
+  lastCommitAt: string | null;
   grade: { score: number; max: number; complete: boolean };
   alerts: string[];
 }
@@ -244,6 +246,10 @@ export default function SaeSuivi() {
                       <p className="mt-3 text-xs text-muted">
                         <MessageSquare className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
                         {t.studentMessages} message{t.studentMessages > 1 ? 's' : ''} · {t.lastStudentAt ? `dernier ${formatWhen(t.lastStudentAt).toLowerCase()}` : 'aucun échange'}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        <GitCommitHorizontal className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                        {t.commits} commit{t.commits > 1 ? 's' : ''} · {t.lastCommitAt ? `dernier ${formatWhen(t.lastCommitAt).toLowerCase()}` : 'dépôt vide'}
                       </p>
                       {t.alerts.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">

@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, Brain, CheckCircle2, Clock, Flag, GraduationC
 import { api, useApi } from '../../api';
 import Markdown from '../../components/Markdown';
 import PageState from '../../components/PageState';
+import SaeCode from '../../components/sae/SaeCode';
 import { ClientAvatar, MemberStack, PhaseBadge, TimeProgress, countdown, dayLabel, eventKindLabel, formatDateTime, timeOf, type EventKind, type Phase } from '../../components/sae/saeShared';
 import { Card, CardTitle, Tabs, buttonOutline, buttonPrimary, inputClass } from '../../components/ui';
 
@@ -39,7 +40,7 @@ interface Data {
   awaitingReply: boolean;
 }
 
-type Tab = 'client' | 'sujet' | 'jalons' | 'equipe' | 'notes';
+type Tab = 'client' | 'code' | 'sujet' | 'jalons' | 'equipe' | 'notes';
 const REFRESH_MS = 30_000;
 
 /** Une équipe sur une SAE : messagerie avec le client simulé, sujet, jalons, membres et note. Partagée étudiants / enseignant. */
@@ -47,7 +48,8 @@ export default function SaeEquipe() {
   const { id } = useParams();
   const path = `/sae/teams/${id}`;
   const data = useApi<Data>(path);
-  const [tab, setTab] = useState<Tab>('client');
+  // Onglet de départ lisible dans l'adresse (#code), pour un lien direct vers le dépôt.
+  const [tab, setTab] = useState<Tab>(() => (window.location.hash === '#code' ? 'code' : 'client'));
   const d = data.data;
 
   // Relecture silencieuse : nouveaux événements du scénario, messages des coéquipiers.
@@ -65,6 +67,7 @@ export default function SaeEquipe() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'client', label: 'Messagerie' },
+    { id: 'code', label: 'Code' },
     { id: 'sujet', label: 'Sujet' },
     { id: 'jalons', label: 'Jalons et grille' },
     { id: 'equipe', label: 'Équipe' },
@@ -104,6 +107,7 @@ export default function SaeEquipe() {
             </div>
 
             {tab === 'client' && <Chat d={d} path={path} onChange={refresh} />}
+            {tab === 'code' && <SaeCode teamId={d.team.id} />}
             {tab === 'sujet' && (
               <Card>
                 <Markdown text={d.sae.brief} />
