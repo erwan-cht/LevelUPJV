@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export default function Logo({ to = '/', badge }: { to?: string; badge?: string }) {
   return (
-    <Link to={to} className="flex items-center gap-1 text-lg font-semibold">
+    <Link to={to} className="flex shrink-0 items-center gap-1 text-lg font-semibold">
       <img src="/logo_levelupjv_sans_fond.png" alt="" className="h-8 w-auto" />
       <span>
         Level<span className="text-brand">UP</span>JV

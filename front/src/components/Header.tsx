@@ -83,7 +83,7 @@ function NavGroup({ item }: { item: NavItem }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-1 whitespace-nowrap border-b-2 px-4 text-sm transition-colors ${
+        className={`flex items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-sm xl:px-4 transition-colors ${
           active ? 'border-brand font-medium' : 'border-transparent hover:text-brand-ink'
         }`}
       >
@@ -150,7 +150,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         <Logo to={home} badge={badge} />
 
-        <nav className="mx-auto hidden h-full lg:flex" aria-label="Navigation principale">
+        <nav className="mx-auto hidden h-full min-w-0 lg:flex" aria-label="Navigation principale">
           {links.map((l) => l.children ? (
             <NavGroup key={l.label} item={l} />
           ) : (
@@ -159,7 +159,7 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
               to={l.to}
               end={l.end}
               className={({ isActive }) =>
-                `flex items-center whitespace-nowrap border-b-2 px-4 text-sm transition-colors ${
+                `flex items-center whitespace-nowrap border-b-2 px-2.5 text-sm transition-colors xl:px-4 ${
                   isActive ? 'border-brand font-medium' : 'border-transparent hover:text-brand-ink'
                 }`
               }
@@ -169,12 +169,12 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
           ))}
         </nav>
 
-        <div className="relative ml-auto flex items-center gap-2 sm:gap-3 lg:ml-0">
+        <div className="relative ml-auto flex shrink-0 items-center gap-2 sm:gap-3 lg:ml-0">
           {extra}
           <span className="hidden sm:block">
             <SoundToggle />
           </span>
-          <span className="max-w-[6.5rem] truncate whitespace-nowrap rounded-full bg-brand-light px-2.5 py-1 text-sm font-medium sm:max-w-none sm:px-3">{chip}</span>
+          <span className="max-w-[6.5rem] truncate whitespace-nowrap rounded-full bg-brand-light px-2.5 py-1 text-sm font-medium sm:max-w-[10rem] sm:px-3">{chip}</span>
           <button
             className="flex items-center gap-1"
             aria-label="Menu du compte"

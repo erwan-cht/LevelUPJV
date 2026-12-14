@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { BookOpen, CalendarDays, ClipboardCheck, Code2, Network } from 'lucide-react';
 import { forgetNext, homeFor, rememberNext, useAuth } from '../../auth';
 import { AdminProvider } from '../../pages/admin/store';
 import { MeProvider, useMe } from '../../me';
@@ -55,15 +56,28 @@ export function StudentLayout() {
   );
 }
 
+// Regroupée en sous-menus : neuf entrées à plat débordaient sur le logo.
 const teacherNav: NavItem[] = [
   { label: 'Mes promos', to: '/enseignant', end: true },
-  { label: 'Challenges', to: '/enseignant/challenges' },
+  {
+    label: 'Contenus',
+    to: '/enseignant/challenges',
+    children: [
+      { label: 'Challenges', to: '/enseignant/challenges', icon: Code2, hint: 'Créer et publier des défis' },
+      { label: 'Cours', to: '/enseignant/cours', icon: BookOpen, hint: 'Déposer les supports de cours' },
+      { label: 'Compétences', to: '/enseignant/competences', icon: Network, hint: 'Le référentiel et les défis liés' },
+    ],
+  },
+  {
+    label: 'Examens',
+    to: '/enseignant/examens',
+    children: [
+      { label: 'Examens', to: '/enseignant/examens', icon: ClipboardCheck, hint: 'Préparer, surveiller et corriger' },
+      { label: 'Calendrier', to: '/enseignant/calendrier', icon: CalendarDays, hint: 'Dates d’examens et propositions des élèves' },
+    ],
+  },
   { label: 'Arène', to: '/enseignant/arene' },
-  { label: 'Examens', to: '/enseignant/examens' },
-  { label: 'Calendrier', to: '/enseignant/calendrier' },
   { label: 'Forum', to: '/enseignant/forum' },
-  { label: 'Cours', to: '/enseignant/cours' },
-  { label: 'Compétences', to: '/enseignant/competences' },
   { label: 'Aide', to: '/enseignant/aide' },
 ];
 
