@@ -244,5 +244,7 @@ quizRouter.post('/quiz/:id/answer', requireAuth('STUDENT'), async (req, res) => 
     if (points > 0) await prisma.$transaction((tx) => grantPoints(tx, userId, { points, reason: `quiz:${quiz.courseId}`, activity: true }));
   }
   quiz.answered.set(index, { choice, correct, points });
+  // Gardé pour les points faibles ; un échec d'écriture ne doit pas gêner le quiz.
+  await prisma.quizAnswer.create({ data: { userId, courseSlug: quiz.courseId, page: q.page, correct } }).catch(() => undefined);
   res.json({ ...base, correct, pointsAwarded: points, choice });
 });

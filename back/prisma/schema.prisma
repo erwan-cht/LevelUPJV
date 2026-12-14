@@ -175,6 +175,7 @@ model User {
   uploadedCourses   Course[]               @relation("CourseUploads")
   proposedExams     PlannedExam[]          @relation("PlannedExamProposer")
   reviewedExams     PlannedExam[]          @relation("PlannedExamReviewer")
+  quizAnswers       QuizAnswer[]
 
   @@index([groupId])
   @@index([role, status])
@@ -653,4 +654,20 @@ model PlannedExam {
 
   @@index([promo, status, startsAt])
   @@index([proposedById, status])
+}
+
+// ───────────── Réponses aux quiz ─────────────
+// Une ligne par question répondue (première réponse seulement) : sert à repérer les chapitres mal compris (points faibles).
+// Les questions elles-mêmes ne sont pas gardées (générées à la demande, valables une heure).
+
+model QuizAnswer {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseSlug String // Course.slug ; pas de clé étrangère : un cours supprimé n'efface pas l'historique
+  page       Int // page du cours d'où vient la question
+  correct    Boolean
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
