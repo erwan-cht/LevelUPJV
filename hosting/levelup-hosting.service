@@ -1,0 +1,16 @@
+# Agent d'hébergement des sites de SAE (installé dans /etc/systemd/system/ par hosting/install.sh).
+[Unit]
+Description=LevelUPJV - hébergement des sites de SAE
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/levelup-hosting.env
+# Les conteneurs des sites (pont br-levelup) n'ouvrent aucune connexion vers la machine elle-même (bots, bases…).
+ExecStartPre=/bin/sh -c 'iptables -C INPUT -i br-levelup -m conntrack --ctstate NEW -j DROP 2>/dev/null || iptables -I INPUT -i br-levelup -m conntrack --ctstate NEW -j DROP'
+ExecStart=/usr/bin/node /opt/levelup-hosting/agent.mjs
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
