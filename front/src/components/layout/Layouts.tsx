@@ -30,7 +30,7 @@ function Shell({ header, children }: { header: ReactNode; children: ReactNode })
 function StudentShell() {
   const { me } = useMe();
   return (
-    <Shell header={<Header links={studentNav} chip={me ? <AnimatedPoints value={me.points} /> : '… pts'} profilePath="/profil" settingsPath="/parametres" characterPath="/personnage" switchPath="/espace" avatar={me && <UserAvatar avatarUrl={me.avatarUrl} character={me.character} showCharacter={me.showCharacter} className="h-full w-full" background="bg-transparent" />} extra={<NotificationBell />} />}>
+    <Shell header={<Header links={studentNav} chip={me ? <AnimatedPoints value={me.points} /> : '… pts'} profilePath="/profil" settingsPath="/parametres" characterPath="/personnage" switchPath="/espace" spaceLink={{ label: 'SAE', to: '/sae', kind: 'sae' }} avatar={me && <UserAvatar avatarUrl={me.avatarUrl} character={me.character} showCharacter={me.showCharacter} className="h-full w-full" background="bg-transparent" />} extra={<NotificationBell />} />}>
       <Outlet />
     </Shell>
   );
@@ -84,7 +84,7 @@ const teacherNav: NavItem[] = [
 function TeacherShell() {
   const { me } = useMe();
   return (
-    <Shell header={<Header links={teacherNav} chip={me?.shortName ?? '…'} badge="Enseignant" home="/enseignant" settingsPath="/enseignant/parametres" switchPath="/espace" avatarUrl={me?.avatarUrl} />}>
+    <Shell header={<Header links={teacherNav} chip={me?.shortName ?? '…'} badge="Enseignant" home="/enseignant" settingsPath="/enseignant/parametres" switchPath="/espace" spaceLink={{ label: 'SAE', to: '/sae', kind: 'sae' }} avatarUrl={me?.avatarUrl} />}>
       <Outlet />
     </Shell>
   );
@@ -151,12 +151,8 @@ function SaeShell({ teacher }: { teacher: boolean }) {
     ? [
         { label: 'Mes SAE', to: '/sae', end: true },
         { label: 'Nouvelle SAE', to: '/sae/nouvelle' },
-        { label: 'LevelUPJV', to: '/enseignant' },
       ]
-    : [
-        { label: 'Mes SAE', to: '/sae', end: true },
-        { label: 'LevelUPJV', to: '/', end: true },
-      ];
+    : [{ label: 'Mes SAE', to: '/sae', end: true }];
   return (
     <Shell
       header={
@@ -167,6 +163,7 @@ function SaeShell({ teacher }: { teacher: boolean }) {
           home="/sae"
           settingsPath={teacher ? '/enseignant/parametres' : '/parametres'}
           switchPath="/espace"
+          spaceLink={{ label: 'LevelUPJV', to: teacher ? '/enseignant' : '/', kind: 'levelupjv' }}
           avatarUrl={me?.avatarUrl}
           extra={teacher ? undefined : <NotificationBell />}
         />

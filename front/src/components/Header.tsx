@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, BookOpen, Bot, CalendarDays, ChevronDown, KeyRound, Target, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Briefcase, GraduationCap, Bot, CalendarDays, ChevronDown, KeyRound, Target, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import SoundToggle from '../fx/SoundToggle';
@@ -134,9 +134,12 @@ interface HeaderProps {
   extra?: React.ReactNode;
   /** Page de choix de l'espace (LevelUPJV ou SAE). */
   switchPath?: string;
+  /** Bouton toujours visible vers l'autre espace (LevelUPJV ↔ SAE). */
+  spaceLink?: { label: string; to: string; kind: 'sae' | 'levelupjv' };
 }
 
-export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, avatar, characterPath, extra, switchPath }: HeaderProps) {
+export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, avatar, characterPath, extra, switchPath, spaceLink }: HeaderProps) {
+  const SpaceIcon = spaceLink?.kind === 'sae' ? Briefcase : GraduationCap;
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const { logout } = useAuth();
@@ -172,6 +175,16 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
         </nav>
 
         <div className="relative ml-auto flex shrink-0 items-center gap-2 sm:gap-3 lg:ml-0">
+          {spaceLink && (
+            <Link
+              to={spaceLink.to}
+              title={`Aller dans ${spaceLink.label}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand px-2.5 py-1 text-sm font-medium text-brand-ink hover:bg-brand-light"
+            >
+              <SpaceIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{spaceLink.label}</span>
+            </Link>
+          )}
           {extra}
           <span className="hidden sm:block">
             <SoundToggle />
