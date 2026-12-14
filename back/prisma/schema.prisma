@@ -97,13 +97,14 @@ model Promotion {
 }
 
 model Group {
-  id        Int      @id @default(autoincrement())
-  name      String // ex. "BUT 2 · Groupe 2"
-  promo     String // ex. "BUT 2"
-  teacherId Int?
-  teacher   User?    @relation("TeacherGroups", fields: [teacherId], references: [id], onDelete: SetNull)
-  members   User[]   @relation("GroupMembers")
-  createdAt DateTime @default(now())
+  id           Int           @id @default(autoincrement())
+  name         String // ex. "BUT 2 · Groupe 2"
+  promo        String // ex. "BUT 2"
+  teacherId    Int?
+  teacher      User?         @relation("TeacherGroups", fields: [teacherId], references: [id], onDelete: SetNull)
+  members      User[]        @relation("GroupMembers")
+  plannedExams PlannedExam[]
+  createdAt    DateTime      @default(now())
 
   @@unique([promo, name])
 }
@@ -172,6 +173,8 @@ model User {
   duelEvents        DuelEvent[]
   passwordRequests  PasswordResetRequest[]
   uploadedCourses   Course[]               @relation("CourseUploads")
+  proposedExams     PlannedExam[]          @relation("PlannedExamProposer")
+  reviewedExams     PlannedExam[]          @relation("PlannedExamReviewer")
 
   @@index([groupId])
   @@index([role, status])
@@ -608,4 +611,46 @@ model Course {
   createdAt    DateTime @default(now())
 
   @@index([subject, visible])
+}
+
+// ───────────── Examens prévus (calendrier) ─────────────
+// DS, examens sur le site, oraux, rendus de projet. Un étudiant en propose (PENDING), un enseignant de la promo valide ou
+// refuse ; un enseignant peut aussi en ajouter directement (APPROVED). Seuls les examens validés sont montrés à la promo.
+
+enum PlannedExamKind {
+  PAPER // DS sur papier
+  ONLINE // examen sur le site
+  ORAL
+  PROJECT // rendu de projet
+}
+
+enum PlannedExamStatus {
+  PENDING // proposé par un étudiant, à valider
+  APPROVED
+  REJECTED
+}
+
+model PlannedExam {
+  id           Int               @id @default(autoincrement())
+  title        String
+  subject      Subject
+  kind         PlannedExamKind
+  startsAt     DateTime
+  durationMin  Int
+  room         String            @default("")
+  program      String            @default("") // notions ou chapitres au programme
+  promo        String // code de la promo (« BUT 2 »), comme Group.promo
+  groupId      Int? // null : toute la promo
+  group        Group?            @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  status       PlannedExamStatus @default(PENDING)
+  rejectReason String            @default("")
+  proposedById Int?
+  proposedBy   User?             @relation("PlannedExamProposer", fields: [proposedById], references: [id], onDelete: SetNull)
+  reviewedById Int?
+  reviewedBy   User?             @relation("PlannedExamReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([promo, status, startsAt])
+  @@index([proposedById, status])
 }
