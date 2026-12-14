@@ -1,6 +1,7 @@
 // Duels : un étudiant en défie un autre sur un exercice SQL corrigé automatiquement.
 // Le premier à obtenir le résultat attendu gagne ; à la fin du chrono, celui qui a le plus avancé l'emporte.
 // L'état est relu par le navigateur toutes les deux secondes (pas de WebSocket pour l'instant).
+import { forumNotifications } from './forum.js';
 import { Router } from 'express';
 import { requireAuth } from './auth.js';
 import { syncBadges } from './badges.js';
@@ -540,6 +541,7 @@ duelsRouter.get('/notifications', requireAuth('STUDENT'), async (req, res) => {
     }),
     prisma.userBadge.count({ where: { userId: me, claimed: false } }),
   ]);
+  const forum = await forumNotifications(me);
 
   const other = (d: { challengerId: number; challenger: { firstName: string; lastName: string }; opponent: { firstName: string; lastName: string } }) =>
     d.challengerId === me ? d.opponent : d.challenger;
@@ -565,6 +567,7 @@ duelsRouter.get('/notifications', requireAuth('STUDENT'), async (req, res) => {
         urgent: true,
       };
     }),
+    ...forum,
     ...(unclaimed > 0
       ? [{
           id: 'badges',

@@ -176,6 +176,11 @@ model User {
   proposedExams     PlannedExam[]          @relation("PlannedExamProposer")
   reviewedExams     PlannedExam[]          @relation("PlannedExamReviewer")
   quizAnswers       QuizAnswer[]
+  forumThreads      ForumThread[]          @relation("ForumThreadAuthor")
+  forumPosts        ForumPost[]            @relation("ForumPostAuthor")
+  forumVotes        ForumVote[]
+  forumFollows      ForumFollow[]
+  forumReports      ForumReport[]          @relation("ForumReporter")
 
   @@index([groupId])
   @@index([role, status])
@@ -230,15 +235,16 @@ model Challenge {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  competences ChallengeCompetence[]
-  tests       TestCase[]
-  attempts    Attempt[]
-  favorites   Favorite[]
-  duels       Duel[]
-  arenaItems  ArenaChallenge[]
-  examItems   ExamChallenge[]
-  examAnswers ExamAnswer[]
-  assignments Assignment[]
+  competences  ChallengeCompetence[]
+  tests        TestCase[]
+  attempts     Attempt[]
+  favorites    Favorite[]
+  forumThreads ForumThread[]
+  duels        Duel[]
+  arenaItems   ArenaChallenge[]
+  examItems    ExamChallenge[]
+  examAnswers  ExamAnswer[]
+  assignments  Assignment[]
 
   @@index([subject, difficulty])
   @@index([status])
@@ -670,4 +676,102 @@ model QuizAnswer {
   createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ───────────── Forum ─────────────
+// Questions des étudiants (et des enseignants), réponses, votes, réponse acceptée, suivi des sujets, signalements.
+// Un message « anonyme » cache son auteur aux étudiants ; les enseignants le voient (modération).
+
+model ForumThread {
+  id             Int        @id @default(autoincrement())
+  title          String
+  body           String // Markdown
+  subject        Subject? // null : question générale
+  challengeId    Int? // défi concerné
+  challenge      Challenge? @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  authorId       Int
+  author         User       @relation("ForumThreadAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  anonymous      Boolean    @default(false)
+  acceptedPostId Int?       @unique // réponse acceptée : le sujet est résolu
+  acceptedPost   ForumPost? @relation("ForumAccepted", fields: [acceptedPostId], references: [id], onDelete: SetNull)
+  locked         Boolean    @default(false) // plus de réponse possible
+  pinned         Boolean    @default(false) // affiché en tête de liste
+  hidden         Boolean    @default(false) // masqué par un enseignant
+  score          Int        @default(0) // votes (mis à jour avec ForumVote)
+  answerCount    Int        @default(0) // réponses visibles
+  lastActivityAt DateTime   @default(now())
+  editedAt       DateTime?
+  createdAt      DateTime   @default(now())
+
+  posts   ForumPost[]   @relation("ForumThreadPosts")
+  votes   ForumVote[]
+  follows ForumFollow[]
+  reports ForumReport[]
+
+  @@index([hidden, pinned, lastActivityAt])
+  @@index([subject])
+  @@index([authorId])
+}
+
+model ForumPost {
+  id         Int          @id @default(autoincrement())
+  threadId   Int
+  thread     ForumThread  @relation("ForumThreadPosts", fields: [threadId], references: [id], onDelete: Cascade)
+  authorId   Int
+  author     User         @relation("ForumPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  body       String // Markdown
+  anonymous  Boolean      @default(false)
+  hidden     Boolean      @default(false)
+  score      Int          @default(0)
+  editedAt   DateTime?
+  createdAt  DateTime     @default(now())
+  acceptedIn ForumThread? @relation("ForumAccepted")
+
+  votes   ForumVote[]
+  reports ForumReport[]
+
+  @@index([threadId, createdAt])
+  @@index([authorId])
+}
+
+// Un vote (« utile ») par personne, sur un sujet ou sur une réponse.
+model ForumVote {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId  Int?
+  thread    ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  postId    Int?
+  post      ForumPost?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([userId, threadId])
+  @@unique([userId, postId])
+}
+
+// Sujets suivis : les nouvelles réponses depuis `lastSeenAt` apparaissent dans les notifications.
+model ForumFollow {
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId   Int
+  thread     ForumThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  lastSeenAt DateTime    @default(now())
+
+  @@id([userId, threadId])
+  @@index([threadId])
+}
+
+model ForumReport {
+  id         Int          @id @default(autoincrement())
+  reporterId Int
+  reporter   User         @relation("ForumReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  threadId   Int?
+  thread     ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  postId     Int?
+  post       ForumPost?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reason     String
+  resolvedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([resolvedAt, createdAt])
 }
