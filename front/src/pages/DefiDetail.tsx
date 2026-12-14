@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, Lock, Sparkles, Star, XCircle } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Lock, MessagesSquare, Sparkles, Star, XCircle } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import CodeEditor, { languageForSubject } from '../components/CodeEditor';
@@ -7,6 +7,7 @@ import CounterexamplePanel, { type Counterexample } from '../components/Countere
 import PageState from '../components/PageState';
 import SubjectLogo from '../components/SubjectLogo';
 import CourseLibraryDrawer, { type CourseView } from '../components/CourseLibraryDrawer';
+import { FORUM_SUBJECTS } from '../components/forum/ForumShared';
 import { confetti } from '../fx/confetti';
 import { sfx } from '../fx/sound';
 import SqlVisualizer, { type CourseRef, type TutorReply, type VizResult } from '../components/SqlVisualizer';
@@ -219,6 +220,13 @@ function DefiContent({ challenge }: { challenge: ChallengeDetail }) {
             label="Tentative"
             value={challenge.maxAttempts === null ? `${attempts + 1}` : `${Math.min(attempts + 1, challenge.maxAttempts)} / ${challenge.maxAttempts}`}
           />
+          <Link
+            to={`/forum/nouveau?${new URLSearchParams({ challenge: String(challenge.id), challengeTitle: challenge.title, subject: FORUM_SUBJECTS.find((s) => s.label === challenge.subject)?.key ?? '' })}`}
+            className={`${buttonOutline} px-3 py-1.5 text-xs`}
+            title="Poser une question sur ce défi dans le forum"
+          >
+            <MessagesSquare className="h-4 w-4" /> Question
+          </Link>
           <button onClick={() => setCourseOpen(true)} className={`${buttonOutline} px-3 py-1.5 text-xs`} aria-haspopup="dialog">
             <BookOpen className="h-4 w-4" /> Cours
           </button>

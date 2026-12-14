@@ -15,6 +15,9 @@ import Classement from './pages/Classement';
 import ArbreCompetences from './pages/Competences';
 import Connexion from './pages/Connexion';
 import Calendrier from './pages/Calendrier';
+import Forum from './pages/forum/Forum';
+import ForumNouveau from './pages/forum/ForumNouveau';
+import ForumSujet from './pages/forum/ForumSujet';
 import PointsFaibles from './pages/PointsFaibles';
 import ExamensPrevus from './pages/teacher/ExamensPrevus';
 import Cours from './pages/Cours';
@@ -59,6 +62,9 @@ export default function App() {
         <Route path="cours" element={<Cours />} />
         <Route path="calendrier" element={<Calendrier />} />
         <Route path="points-faibles" element={<PointsFaibles />} />
+        <Route path="forum" element={<Forum />} />
+        <Route path="forum/nouveau" element={<ForumNouveau />} />
+        <Route path="forum/:id" element={<ForumSujet />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="quiz" element={<Quiz />} />
         <Route path="arene" element={<ArenaJoin />} />
@@ -82,6 +88,9 @@ export default function App() {
         <Route path="examens" element={<Examens />} />
         <Route path="examens/:code" element={<ExamenSuivi />} />
         <Route path="calendrier" element={<ExamensPrevus />} />
+        <Route path="forum" element={<Forum />} />
+        <Route path="forum/nouveau" element={<ForumNouveau />} />
+        <Route path="forum/:id" element={<ForumSujet />} />
         <Route path="examens/:code/rejeu/:userId" element={<ExamenRejeu />} />
         <Route path="competences" element={<Competences />} />
         <Route path="aide" element={<Aide />} />
@@ -95,6 +104,9 @@ export default function App() {
         <Route path="contenus" element={<Contenus />} />
         <Route path="referentiel" element={<Referentiel />} />
         <Route path="calendrier" element={<ExamensPrevus />} />
+        <Route path="forum" element={<Forum />} />
+        <Route path="forum/nouveau" element={<ForumNouveau />} />
+        <Route path="forum/:id" element={<ForumSujet />} />
         <Route path="parametres" element={<Parametres />} />
         <Route path="parametres/mot-de-passe" element={<MotDePasse />} />
       </Route>

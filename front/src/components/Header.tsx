@@ -31,6 +31,7 @@ export const studentNav: NavItem[] = [
       { label: 'Quiz', to: '/quiz', icon: Zap, hint: 'Révise avec des questions rapides' },
     ],
   },
+  { label: 'Forum', to: '/forum' },
   { label: 'Classement', to: '/classement' },
   {
     label: 'Compétition',

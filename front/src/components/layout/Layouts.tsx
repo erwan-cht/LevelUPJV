@@ -61,6 +61,7 @@ const teacherNav: NavItem[] = [
   { label: 'Arène', to: '/enseignant/arene' },
   { label: 'Examens', to: '/enseignant/examens' },
   { label: 'Calendrier', to: '/enseignant/calendrier' },
+  { label: 'Forum', to: '/enseignant/forum' },
   { label: 'Cours', to: '/enseignant/cours' },
   { label: 'Compétences', to: '/enseignant/competences' },
   { label: 'Aide', to: '/enseignant/aide' },
@@ -102,6 +103,7 @@ const adminNav: NavItem[] = [
   { label: 'Contenus', to: '/admin/contenus' },
   { label: 'Référentiel', to: '/admin/referentiel' },
   { label: 'Calendrier', to: '/admin/calendrier' },
+  { label: 'Forum', to: '/admin/forum' },
 ];
 
 function AdminShell() {

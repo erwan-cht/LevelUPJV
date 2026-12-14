@@ -390,6 +390,28 @@ L'assistant (`/assistant`, route `POST /api/chat`) répond en s'appuyant sur un 
 - **Taille des requêtes** : `/api/chat` accepte 24 Mo (lu seulement une fois l'utilisateur identifié, voir `server.ts`), limite reprise dans nginx.
 - **Fichiers** : `back/src/attachments.ts` (lecture des fichiers, testé dans `test/attachments.test.ts`), `back/src/chat.ts` (`prepareChat` : messages, fichiers, choix du cours ; testé dans `test/chat.test.ts`), `front/src/pages/Assistant.tsx`.
 
+## 6 decies. Forum
+
+Le forum (`/forum` pour les étudiants, `/enseignant/forum` et `/admin/forum`) sert à poser des questions sur les cours et les défis, et à y répondre.
+
+- **Sujets** : titre (8 à 150 caractères), question en Markdown (blocs de code compris, aperçu avant envoi), matière ou « Général », défi lié (bouton « Question » sur la page d'un défi). Un étudiant peut poster anonymement : les autres étudiants voient « Anonyme », les enseignants voient l'auteur (modération). Un enseignant ne poste jamais anonymement.
+- **Réponses** : vote « utile » (un par personne, jamais pour soi) ; l'auteur du sujet ou un enseignant marque la bonne réponse et le sujet devient « Résolu ». Ordre : réponse acceptée, puis les plus utiles, puis les plus anciennes. Les réponses des enseignants sont mises en avant.
+- **Liste** : recherche (titre et texte), matière, onglets Tous / Sans réponse / Non résolus / Résolus / Mes sujets / Suivis, tri par activité ou par votes, 20 sujets par page. Les sujets épinglés restent en tête.
+- **Suivi** : on suit automatiquement ses sujets et ceux où l'on a répondu (ou avec le bouton « Suivre ») ; les nouvelles réponses d'autres personnes apparaissent dans la cloche de l'étudiant et sont marquées « Nouveau » jusqu'à la lecture.
+- **Droits** : chacun modifie ou supprime ses messages ; un auteur ne supprime plus son sujet une fois qu'il a des réponses. Les enseignants et l'administrateur modifient, masquent ou suppriment tout, épinglent et verrouillent les sujets.
+- **Signalements** : tout message peut être signalé avec un motif ; l'onglet « Signalements » des enseignants permet de masquer le message ou de classer sans suite. Une réponse masquée perd son statut de réponse acceptée.
+- **Limites** : 5 sujets et 30 réponses par personne et par heure. Pas de points pour les réponses acceptées, pour ne pas inciter à publier les solutions des défis.
+- **Fichiers** : `back/src/forumLogic.ts` (formulaires, droits, anonymat, ordre des réponses, sans base ni réseau, testé dans `test/forumLogic.test.ts`), `back/src/forum.ts` (routes, notifications), tables `ForumThread`, `ForumPost`, `ForumVote`, `ForumFollow`, `ForumReport`. Front : `pages/forum/` (`Forum`, `ForumNouveau`, `ForumSujet`), `components/forum/ForumShared.tsx`.
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/forum/threads?filter=&subject=&q=&sort=&page=` · `POST /api/forum/threads` | Liste · nouveau sujet (`title`, `body`, `subject`, `anonymous`, `challengeId`) |
+| `GET` · `PATCH` · `DELETE /api/forum/threads/:id` | Sujet avec ses réponses · modifier (enseignant : `locked`, `pinned`, `hidden`) · supprimer |
+| `POST /api/forum/threads/:id/posts` · `PATCH` · `DELETE /api/forum/posts/:id` | Répondre · modifier (enseignant : `hidden`) · supprimer |
+| `POST /api/forum/threads/:id/accept` | Bonne réponse (`postId`, ou `null` pour retirer) |
+| `POST /api/forum/threads/:id/vote` · `POST /api/forum/posts/:id/vote` · `POST /api/forum/threads/:id/follow` | Bascules : vote, suivi |
+| `POST /api/forum/report` · `GET /api/forum/reports` · `POST /api/forum/reports/:id/resolve` | Signaler · enseignant : signalements en attente, traitement (`hide` ou `dismiss`) |
+
 ## 6 quinquies. Personnage (cosmétiques)
 
 Chaque étudiant a un personnage, façon Kahoot : un **skin** (la base), un **chapeau ou casque**, une **tenue** et un **fond** (couleur, puis designs), choisis sur `/personnage` (menu du compte → « Mon personnage »). Il s'affiche dans l'en-tête, sur l'accueil et sur le profil. Une photo de profil, si elle existe, reste affichée tant que l'étudiant ne choisit pas « Afficher mon personnage à la place de ma photo ».
