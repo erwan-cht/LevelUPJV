@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../api';
 import { useCourseSearch } from '../courseSearch';
 import CoursePanel, { type CourseInfo } from '../components/CoursePanel';
@@ -17,6 +17,13 @@ export default function Cours() {
   const [q, setQ] = useState('');
   const { hits, searching } = useCourseSearch(q);
   const [open, setOpen] = useState<{ course: CourseInfo; page: number } | null>(null);
+
+  // ?course=…&page=… : cours ouvert directement à la bonne page (lien depuis « Mes points faibles »).
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const course = list.data?.items.find((c) => c.id === params.get('course'));
+    if (course) setOpen({ course, page: Math.min(Math.max(Number(params.get('page')) || 1, 1), course.pages) });
+  }, [list.data, params]);
 
   const items = list.data?.items ?? [];
   const byId = new Map(items.map((c) => [c.id, c]));

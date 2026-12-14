@@ -15,6 +15,7 @@ import Classement from './pages/Classement';
 import ArbreCompetences from './pages/Competences';
 import Connexion from './pages/Connexion';
 import Calendrier from './pages/Calendrier';
+import PointsFaibles from './pages/PointsFaibles';
 import ExamensPrevus from './pages/teacher/ExamensPrevus';
 import Cours from './pages/Cours';
 import Dashboard from './pages/Dashboard';
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="duels/:id" element={<DuelLive />} />
         <Route path="cours" element={<Cours />} />
         <Route path="calendrier" element={<Calendrier />} />
+        <Route path="points-faibles" element={<PointsFaibles />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="quiz" element={<Quiz />} />
         <Route path="arene" element={<ArenaJoin />} />

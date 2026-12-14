@@ -370,6 +370,16 @@ Le calendrier des examens à venir : DS sur papier, examens sur le site, oraux, 
 | `PATCH /api/planned-exams/:id` | Enseignant : modifier, `action: 'approve'` pour valider, `action: 'reject'` et `reason` pour refuser |
 | `DELETE /api/planned-exams/:id` | Enseignant de la promo, ou l'étudiant pour sa proposition non validée |
 
+## 6 octies. Points faibles et recommandations
+
+La page `/points-faibles` (menu Apprendre → « Mes points faibles ») montre à l'étudiant les notions qu'il maîtrise le moins et, pour chacune, de quoi la retravailler. Son point faible principal est aussi rappelé sur l'accueil.
+
+- **Notions** : pour un défi SQL, celles de la solution de référence (jointure, jointure externe, GROUP BY, HAVING, agrégats, sous-requête, tri, DISTINCT, WHERE ; `sqlNotions`) ; pour un autre défi, sa matière ; pour un quiz, le chapitre du cours d'où vient la question.
+- **Traces** : les tentatives sur les défis (entraînement et duels), les réponses des examens terminés, et les réponses aux quiz des 90 derniers jours (table `QuizAnswer`, une ligne par première réponse). Un défi réussi du premier coup compte comme une réussite ; les essais ratés et les indices comptent comme des demi-échecs ; un défi abandonné comme un échec. Une réponse de quiz pèse moitié moins.
+- **Maîtrise** : (réussites + 1) / (traces + 2), soit 50 % sans trace. Une notion est un point faible à moins de 45 %, avec au moins 1,5 trace. Les trois plus faibles sont détaillées.
+- **Recommandations** : jusqu'à 3 défis publiés de la notion, non réussis, les plus ciblés (le moins d'autres notions) et les plus faciles d'abord ; un quiz déjà réglé sur le bon chapitre (`/quiz?course=…&section=…`) ; la page du cours qui explique la notion (`/cours?course=…&page=…`, trouvée par `bestPage`).
+- **Fichiers** : `back/src/weakness.ts` (notions, maîtrise, classement, sans base ni réseau, testé dans `test/weakness.test.ts`), `back/src/weaknesses.ts` (route `GET /api/me/weaknesses`). Front : `pages/PointsFaibles.tsx`, `components/WeakSpot.tsx`.
+
 ## 6 quinquies. Personnage (cosmétiques)
 
 Chaque étudiant a un personnage, façon Kahoot : un **skin** (la base), un **chapeau ou casque**, une **tenue** et un **fond** (couleur, puis designs), choisis sur `/personnage` (menu du compte → « Mon personnage »). Il s'affiche dans l'en-tête, sur l'accueil et sur le profil. Une photo de profil, si elle existe, reste affichée tant que l'étudiant ne choisit pas « Afficher mon personnage à la place de ma photo ».

@@ -6,6 +6,7 @@ import Ranking from '../components/Ranking';
 import DailyObjectives from '../components/DailyObjectives';
 import DuelBanner from '../components/DuelBanner';
 import UpcomingExams from '../components/UpcomingExams';
+import WeakSpot from '../components/WeakSpot';
 import PageState from '../components/PageState';
 import { useApi } from '../api';
 import { subjectStyles } from '../subjects';
@@ -83,6 +84,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
         </div>
         <aside className="min-w-0 space-y-5">
           <UpcomingExams />
+          <WeakSpot />
           <Ranking promo={withMe(data.promoRanking)} groupe={withMe(data.groupRanking)} />
           <DailyObjectives objectives={data.dailyObjectives} streak={data.streak} streakDays={data.streakDays} />
         </aside>

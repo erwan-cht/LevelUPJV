@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import CourseDrawer from '../components/CourseDrawer';
 import type { CourseInfo } from '../components/CoursePanel';
@@ -44,12 +44,14 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 /** Quiz de révision : des QCM fabriqués à partir du cours, corrigés avec renvoi à la diapositive. */
 export default function QuizPage() {
-  const [courseId, setCourseId] = useState<string | null>(null);
+  // ?course=…&section=… : quiz déjà réglé sur un chapitre (lien depuis « Mes points faibles »).
+  const [params] = useSearchParams();
+  const [courseId, setCourseId] = useState<string | null>(params.get('course'));
   const sections = useApi<Sections>(courseId ? `/quiz/sections?course=${encodeURIComponent(courseId)}` : '/quiz/sections');
   const { refreshMe } = useMe();
   const navigate = useNavigate();
 
-  const [sectionId, setSectionId] = useState('all');
+  const [sectionId, setSectionId] = useState(params.get('section') ?? 'all');
   const [count, setCount] = useState(5);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
