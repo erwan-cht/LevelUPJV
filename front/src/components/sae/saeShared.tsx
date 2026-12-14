@@ -53,3 +53,87 @@ export const fromLocalInput = (v: string) => {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString();
 };
+
+const initialsOf = (name: string) =>
+  name
+    .replace(/^(M\.|Mme|Mlle|Dr)\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+/** Avatar du client simulé : initiales sur un dégradé, pour le distinguer des étudiants. */
+export function ClientAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const dim = size === 'lg' ? 'h-14 w-14 text-lg' : size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs';
+  return (
+    <span className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-600 font-bold text-white shadow-sm ${dim}`} aria-hidden="true">
+      {initialsOf(name) || '?'}
+    </span>
+  );
+}
+
+/** Pile d'initiales des membres d'une équipe. */
+export function MemberStack({ names, max = 5, light = false }: { names: string[]; max?: number; light?: boolean }) {
+  const shown = names.slice(0, max);
+  return (
+    <span className="flex items-center" title={names.join(', ')}>
+      {shown.map((n, i) => (
+        <span
+          key={`${n}-${i}`}
+          className={`-ml-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 text-[10px] font-semibold first:ml-0 ${light ? 'border-navy bg-white text-navy' : 'border-white bg-navy text-white'}`}
+        >
+          {initialsOf(n)}
+        </span>
+      ))}
+      {names.length > max && <span className={`ml-1 text-xs ${light ? 'text-slate-300' : 'text-muted'}`}>+{names.length - max}</span>}
+    </span>
+  );
+}
+
+/** Frise du projet : temps écoulé entre le début et la fin, jalons placés dessus. */
+export function TimeProgress({ startsAt, endsAt, milestones = [], dark = false }: { startsAt: string; endsAt: string; milestones?: { title: string; dueAt: string }[]; dark?: boolean }) {
+  const start = new Date(startsAt).getTime();
+  const end = new Date(endsAt).getTime();
+  const now = Date.now();
+  const pos = (t: number) => Math.min(100, Math.max(0, ((t - start) / (end - start)) * 100));
+  const pct = pos(now);
+  const sub = dark ? 'text-slate-300' : 'text-muted';
+  const short = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return (
+    <div>
+      <div className={`relative h-2 rounded-full ${dark ? 'bg-white/15' : 'bg-slate-200'}`} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement dans le temps">
+        <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+        {milestones.map((m) => {
+          const passed = new Date(m.dueAt).getTime() <= now;
+          return (
+            <span
+              key={m.title + m.dueAt}
+              title={`${m.title} · ${formatDateTime(m.dueAt)}`}
+              className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${passed ? 'border-brand bg-brand' : dark ? 'border-white bg-navy' : 'border-navy bg-white'}`}
+              style={{ left: `${pos(new Date(m.dueAt).getTime())}%` }}
+            />
+          );
+        })}
+      </div>
+      <div className={`mt-1.5 flex justify-between text-[11px] ${sub}`}>
+        <span>{short(startsAt)}</span>
+        <span>{now < start ? 'pas encore commencé' : now > end ? 'terminé' : `${Math.round(pct)} % du temps écoulé`}</span>
+        <span>{short(endsAt)}</span>
+      </div>
+    </div>
+  );
+}
+
+/** « Aujourd’hui », « Hier », sinon « lundi 14 décembre » : séparateurs de la messagerie. */
+export function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days === 0) return 'Aujourd’hui';
+  if (days === 1) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });

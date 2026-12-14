@@ -61,7 +61,9 @@ function NavGroup({ item }: { item: NavItem }) {
   const { pathname } = useLocation();
   const active = item.children!.some((c) => isUnder(pathname, c.to));
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {

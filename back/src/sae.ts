@@ -157,6 +157,7 @@ saeRouter.get('/sae/mine', auth, async (req, res) => {
         members: team.members.map((m) => nameOf(m.user)),
         sae: { id: s.id, title: s.title, clientName: s.clientName, startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), phase: saePhase(s, now), archived: s.status === 'ARCHIVED' },
         nextMilestone: next ? { title: next.title, dueAt: next.dueAt.toISOString() } : null,
+        milestones: s.milestones.map((m) => ({ title: m.title, dueAt: m.dueAt.toISOString() })),
         unread: Math.max(unread, pendingEvents),
       };
     }),
@@ -412,7 +413,6 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
   const phase = saePhase(full, now);
   const lastStudent = await prisma.saeMessage.groupBy({ by: ['teamId'], where: { team: { saeId: sae.id }, author: 'STUDENT' }, _max: { createdAt: true } });
   const lastOf = new Map(lastStudent.map((r) => [r.teamId, r._max.createdAt]));
-  const next = full.milestones.find((m) => m.dueAt > now) ?? null;
   const rubric = (full.rubric as { label: string; points: number }[]) ?? [];
   const assigned = new Set(full.teams.flatMap((t) => t.members.map((m) => m.userId)));
   const students = await prisma.user.findMany({
@@ -450,7 +450,7 @@ saeRouter.get('/sae/manage/:id', staff, async (req, res) => {
         studentMessages: t._count.messages,
         lastStudentAt: last?.toISOString() ?? null,
         grade: gradeTotal(rubric, (t.grades as Record<string, number> | null) ?? null),
-        alerts: teamAlerts({ phase, startsAt: full.startsAt, lastStudentAt: last, memberCount: t.members.length, nextMilestone: next }, now),
+        alerts: teamAlerts({ phase, startsAt: full.startsAt, lastStudentAt: last, memberCount: t.members.length }, now),
       };
     }),
     unassigned: students.filter((s) => !assigned.has(s.id)).map((s) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, group: s.group?.name ?? null })),

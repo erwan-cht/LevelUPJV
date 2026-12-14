@@ -112,13 +112,14 @@ test('toTurns : alternance user / assistant, noms des étudiants, enseignant sig
 
 test('teamAlerts', () => {
   const start = new Date('2027-01-01T00:00:00Z');
-  const a = teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: null, memberCount: 3, nextMilestone: null }, now);
+  const a = teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: null, memberCount: 3 }, now);
   assert.ok(a.some((x) => /aucun message/i.test(x)));
-  const b = teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: new Date('2027-01-03T00:00:00Z'), memberCount: 3, nextMilestone: { title: 'Maquette', dueAt: new Date('2027-01-11T09:00:00Z') } }, now);
-  assert.ok(b.some((x) => /inactive/i.test(x)));
-  assert.ok(b.some((x) => /Maquette/.test(x)));
-  assert.ok(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 0, nextMilestone: null }, now).some((x) => /membre/i.test(x)));
-  assert.deepEqual(teamAlerts({ phase: 'upcoming', startsAt: start, lastStudentAt: null, memberCount: 3, nextMilestone: null }, now), []);
+  const b = teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: new Date('2027-01-03T00:00:00Z'), memberCount: 3 }, now);
+  assert.deepEqual(b, ['Inactive depuis 7 jours']);
+  // Le jalon proche concerne toute la SAE : il n'est pas répété sur chaque équipe.
+  assert.deepEqual(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 3 }, now), []);
+  assert.ok(teamAlerts({ phase: 'running', startsAt: start, lastStudentAt: now, memberCount: 0 }, now).some((x) => /membre/i.test(x)));
+  assert.deepEqual(teamAlerts({ phase: 'upcoming', startsAt: start, lastStudentAt: null, memberCount: 3 }, now), []);
 });
 
 test('gradeTotal : bornes et critères absents', () => {

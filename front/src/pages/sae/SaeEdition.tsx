@@ -5,7 +5,7 @@ import { api, useApi } from '../../api';
 import PageState from '../../components/PageState';
 import { MarkdownEditor } from '../../components/forum/ForumShared';
 import { eventKindLabel, fromLocalInput, toLocalInput, type EventKind } from '../../components/sae/saeShared';
-import { Card, CardTitle, PageTitle, buttonOutline, buttonPrimary, inputClass } from '../../components/ui';
+import { PageTitle, buttonOutline, buttonPrimary, inputClass } from '../../components/ui';
 
 interface Milestone {
   id?: number;
@@ -130,17 +130,16 @@ export default function SaeEdition() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <Link to={id ? `/sae/${id}` : '/sae'} className={`${buttonOutline} px-3 py-1.5 text-xs`}>
-        <ArrowLeft className="h-3.5 w-3.5" /> Retour
+      <Link to={id ? `/sae/${id}` : '/sae'} className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-ink">
+        <ArrowLeft className="h-4 w-4" /> Retour
       </Link>
       <PageTitle title={id ? 'Modifier la SAE' : 'Nouvelle SAE'} subtitle="Le sujet est montré aux étudiants ; la fiche du client et le scénario restent secrets et guident l’IA." />
 
       <PageState loading={(promos.loading && !promos.data) || (!!id && !form && !existing.error)} error={promos.error ?? existing.error} onRetry={() => void promos.reload()}>
         {form && (
           <form onSubmit={submit} className="space-y-5">
-            <Card>
-              <CardTitle>Le projet</CardTitle>
-              <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <Section n={1} title="Le projet" hint="Ce que les étudiants voient : titre, dates, sujet.">
+              <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Titre" className="md:col-span-2">
                   <input value={form.title} onChange={(e) => set('title', e.target.value)} required minLength={5} maxLength={120} placeholder="Site vitrine pour la boulangerie Dupain" className={inputClass} />
                 </Field>
@@ -186,11 +185,10 @@ export default function SaeEdition() {
                 <p className="mb-1 font-medium">Sujet donné aux étudiants</p>
                 <MarkdownEditor id="sae-sujet" value={form.brief} onChange={(v) => set('brief', v)} rows={10} placeholder={'## Contexte\nLa boulangerie Dupain veut…\n\n## Attendus\n- …'} />
               </div>
-            </Card>
+            </Section>
 
-            <Card>
-              <CardTitle>Le client (joué par l’IA)</CardTitle>
-              <div className="mt-3 grid gap-4">
+            <Section n={2} title="Le client" hint="Joué par l’IA. Sa fiche reste secrète : elle guide ses réponses, sans jamais donner de code.">
+              <div className="grid gap-4">
                 <Field label="Nom du client affiché">
                   <input value={form.clientName} onChange={(e) => set('clientName', e.target.value)} maxLength={60} placeholder="Mme Dupain" className={inputClass} />
                 </Field>
@@ -205,18 +203,21 @@ export default function SaeEdition() {
                   />
                 </Field>
               </div>
-            </Card>
+            </Section>
 
-            <Card>
-              <div className="flex items-center justify-between">
-                <CardTitle>Jalons</CardTitle>
+            <Section
+              n={3}
+              title="Jalons"
+              hint="Les échéances intermédiaires, affichées sur la frise des équipes."
+              action={
                 <button type="button" onClick={() => set('milestones', [...form.milestones, { title: '', description: '', dueAt: form.endsAt }])} className={`${buttonOutline} px-3 py-1 text-xs`}>
                   <Plus className="h-3.5 w-3.5" /> Jalon
                 </button>
-              </div>
-              <ul className="mt-3 space-y-3">
+              }
+            >
+              <ul className="space-y-3">
                 {form.milestones.map((m, i) => (
-                  <li key={m.id ?? `n${i}`} className="grid gap-2 rounded-md bg-panel p-3 md:grid-cols-[1fr_14rem_auto]">
+                  <li key={m.id ?? `n${i}`} className="grid gap-2 rounded-xl border border-slate-200 bg-page p-3 md:grid-cols-[1fr_14rem_auto]">
                     <input aria-label="Titre du jalon" value={m.title} onChange={(e) => setItem('milestones', i, { title: e.target.value })} placeholder="Maquette validée" className={inputClass} />
                     <input aria-label="Échéance" type="datetime-local" value={toLocalInput(m.dueAt)} onChange={(e) => setItem('milestones', i, { dueAt: fromLocalInput(e.target.value) })} className={inputClass} />
                     <RemoveButton onClick={() => removeItem('milestones', i)} />
@@ -224,11 +225,13 @@ export default function SaeEdition() {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </Section>
 
-            <Card>
-              <div className="flex items-center justify-between">
-                <CardTitle>Scénario minuté</CardTitle>
+            <Section
+              n={4}
+              title="Scénario minuté"
+              hint="Chaque événement arrive à la même date pour toutes les équipes : le client envoie son message, puis applique la consigne cachée."
+              action={
                 <button
                   type="button"
                   onClick={() => set('events', [...form.events, { at: form.startsAt, kind: 'REQUIREMENT_CHANGE', title: '', message: '', clientNote: '' }])}
@@ -236,11 +239,11 @@ export default function SaeEdition() {
                 >
                   <Plus className="h-3.5 w-3.5" /> Événement
                 </button>
-              </div>
-              <p className="mt-1 text-xs text-muted">Chaque événement arrive à la même date pour toutes les équipes : le client envoie son message, puis applique la consigne cachée dans ses réponses.</p>
-              <ul className="mt-3 space-y-3">
+              }
+            >
+              <ul className="space-y-3">
                 {form.events.map((ev, i) => (
-                  <li key={ev.id ?? `n${i}`} className="grid gap-2 rounded-md bg-panel p-3 md:grid-cols-[14rem_12rem_1fr_auto]">
+                  <li key={ev.id ?? `n${i}`} className="grid gap-2 rounded-xl border border-slate-200 bg-page p-3 md:grid-cols-[14rem_12rem_1fr_auto]">
                     <input aria-label="Date de l’événement" type="datetime-local" value={toLocalInput(ev.at)} onChange={(e) => setItem('events', i, { at: fromLocalInput(e.target.value) })} className={inputClass} />
                     <select aria-label="Type" value={ev.kind} onChange={(e) => setItem('events', i, { kind: e.target.value as EventKind })} className={inputClass}>
                       {(Object.keys(eventKindLabel) as EventKind[]).map((k) => (
@@ -262,16 +265,19 @@ export default function SaeEdition() {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </Section>
 
-            <Card>
-              <div className="flex items-center justify-between">
-                <CardTitle>Grille d’évaluation · {total} points</CardTitle>
+            <Section
+              n={5}
+              title={`Grille d’évaluation · ${total} points`}
+              hint="Visible des étudiants dès le début ; leur note apparaît une fois la SAE terminée."
+              action={
                 <button type="button" onClick={() => set('rubric', [...form.rubric, { label: '', points: 4 }])} className={`${buttonOutline} px-3 py-1 text-xs`}>
                   <Plus className="h-3.5 w-3.5" /> Critère
                 </button>
-              </div>
-              <ul className="mt-3 space-y-2">
+              }
+            >
+              <ul className="space-y-2">
                 {form.rubric.map((r, i) => (
                   <li key={i} className="grid grid-cols-[1fr_6rem_auto] gap-2">
                     <input aria-label="Critère" value={r.label} onChange={(e) => setItem('rubric', i, { label: e.target.value })} className={inputClass} />
@@ -280,7 +286,7 @@ export default function SaeEdition() {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </Section>
 
             {error && (
               <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -312,5 +318,21 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
     <button type="button" onClick={onClick} aria-label="Retirer" className="flex items-center justify-center rounded-md border border-slate-300 px-2 text-red-600 hover:border-red-600">
       <Trash2 className="h-4 w-4" />
     </button>
+  );
+}
+
+function Section({ n, title, hint, action, children }: { n: number; title: string; hint: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{n}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <p className="text-xs text-muted">{hint}</p>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }

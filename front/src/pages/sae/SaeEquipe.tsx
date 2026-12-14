@@ -4,9 +4,8 @@ import { AlertTriangle, ArrowLeft, Brain, CheckCircle2, Clock, Flag, GraduationC
 import { api, useApi } from '../../api';
 import Markdown from '../../components/Markdown';
 import PageState from '../../components/PageState';
-import { PhaseBadge, countdown, eventKindLabel, formatDateTime, type EventKind, type Phase } from '../../components/sae/saeShared';
+import { ClientAvatar, MemberStack, PhaseBadge, TimeProgress, countdown, dayLabel, eventKindLabel, formatDateTime, timeOf, type EventKind, type Phase } from '../../components/sae/saeShared';
 import { Card, CardTitle, Tabs, buttonOutline, buttonPrimary, inputClass } from '../../components/ui';
-import { formatWhen } from '../../format';
 
 interface Message {
   id: number;
@@ -65,31 +64,41 @@ export default function SaeEquipe() {
   }, [path]);
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'client', label: `Messagerie${d ? ` · ${d.sae.clientName}` : ''}` },
+    { id: 'client', label: 'Messagerie' },
     { id: 'sujet', label: 'Sujet' },
-    { id: 'jalons', label: 'Jalons' },
+    { id: 'jalons', label: 'Jalons et grille' },
     { id: 'equipe', label: 'Équipe' },
     ...(d && (d.manager || d.grades) ? [{ id: 'notes' as const, label: 'Note' }] : []),
   ];
 
   return (
     <div className="space-y-5">
-      <Link to={d?.manager ? `/sae/${d.sae.id}` : '/sae'} className={`${buttonOutline} px-3 py-1.5 text-xs`}>
-        <ArrowLeft className="h-3.5 w-3.5" /> {d?.manager ? 'Suivi de la SAE' : 'Mes SAE'}
+      <Link to={d?.manager ? `/sae/${d.sae.id}` : '/sae'} className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-ink">
+        <ArrowLeft className="h-4 w-4" /> {d?.manager ? 'Suivi de la SAE' : 'Mes SAE'}
       </Link>
       <PageState loading={data.loading && !d} error={data.error} onRetry={() => void data.reload()}>
         {d && (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-semibold">{d.sae.title}</h1>
-                <p className="text-sm text-muted">
-                  {d.team.name}
-                  {d.team.group && ` · ${d.team.group}`} · jusqu’au {formatDateTime(d.sae.endsAt)}
-                </p>
+            <section className="rounded-2xl bg-navy p-6 text-white shadow-md">
+              <div className="flex flex-wrap items-start gap-4">
+                <ClientAvatar name={d.sae.clientName} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-bold">{d.sae.title}</h1>
+                    <PhaseBadge phase={d.sae.phase} />
+                  </div>
+                  <p className="mt-0.5 text-sm text-slate-300">
+                    Client : {d.sae.clientName} · {d.team.name}
+                    {d.team.group && ` · ${d.team.group}`}
+                  </p>
+                </div>
+                <MemberStack names={d.team.members.map((m) => m.name)} light />
               </div>
-              <PhaseBadge phase={d.sae.phase} />
-            </div>
+              <div className="mt-5">
+                <TimeProgress startsAt={d.sae.startsAt} endsAt={d.sae.endsAt} milestones={d.sae.milestones} dark />
+              </div>
+            </section>
+
             <div className="overflow-x-auto">
               <Tabs tabs={tabs} value={tab} onChange={setTab} />
             </div>
@@ -104,13 +113,13 @@ export default function SaeEquipe() {
             {tab === 'equipe' && (
               <Card>
                 <CardTitle>{d.team.name}</CardTitle>
-                <ul className="mt-3 space-y-2">
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                   {d.team.members.map((m) => (
-                    <li key={m.id} className="flex items-center gap-3 text-sm">
-                      <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-navy text-xs font-semibold text-white">
+                    <li key={m.id} className="flex items-center gap-3 rounded-lg bg-page p-3 text-sm">
+                      <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-navy text-xs font-semibold text-white">
                         {m.avatarUrl ? <img src={m.avatarUrl} alt="" className="h-full w-full object-cover" /> : m.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
                       </span>
-                      {m.name}
+                      <span className="font-medium">{m.name}</span>
                     </li>
                   ))}
                 </ul>
@@ -129,9 +138,12 @@ function Chat({ d, path, onChange }: { d: Data; path: string; onChange: () => Pr
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [d.messages.length, busy]);
+  // Défile la conversation (et pas toute la page) jusqu'au dernier message.
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [d.messages.length, busy]);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -165,34 +177,71 @@ function Chat({ d, path, onChange }: { d: Data; path: string; onChange: () => Pr
     }
   };
 
+  // Messages regroupés par jour.
+  const days: { label: string; items: Message[] }[] = [];
+  for (const m of d.messages) {
+    const label = dayLabel(m.createdAt);
+    if (days[days.length - 1]?.label !== label) days.push({ label, items: [] });
+    days[days.length - 1].items.push(m);
+  }
+
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_18rem]">
-      <section className="flex flex-col rounded-xl bg-white">
-        <div className="max-h-[60vh] min-h-[16rem] space-y-3 overflow-y-auto p-4">
+      <section className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
+          <ClientAvatar name={d.sae.clientName} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{d.sae.clientName}</p>
+            <p className="text-xs text-muted">{d.manager ? 'Conversation de l’équipe avec le client' : 'Votre client · messagerie de l’équipe'}</p>
+          </div>
+        </header>
+        <div ref={box} className="h-[55vh] min-h-[18rem] space-y-4 overflow-y-auto bg-page/60 px-5 py-4">
           {d.messages.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted">
-              {d.sae.phase === 'upcoming' ? `La SAE commence ${formatDateTime(d.sae.startsAt)}.` : `Aucun message. Présentez-vous à ${d.sae.clientName} et posez vos premières questions.`}
-            </p>
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <ClientAvatar name={d.sae.clientName} size="lg" />
+              <p className="mt-3 max-w-sm text-sm text-muted">
+                {d.sae.phase === 'upcoming' ? `La SAE commence ${formatDateTime(d.sae.startsAt)}.` : `Présentez-vous à ${d.sae.clientName} et posez vos premières questions sur ses besoins.`}
+              </p>
+            </div>
           )}
-          {d.messages.map((m) => (
-            <Bubble key={m.id} m={m} />
+          {days.map((day) => (
+            <div key={day.label} className="space-y-3">
+              <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-muted before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">{day.label}</p>
+              {day.items.map((m) => (
+                <Bubble key={m.id} m={m} />
+              ))}
+            </div>
           ))}
-          {busy && <p className="text-xs italic text-muted">{d.manager ? 'Envoi…' : `${d.sae.clientName} écrit…`}</p>}
-          <div ref={end} />
+          {busy && !d.manager && (
+            <div className="flex items-end gap-2">
+              <ClientAvatar name={d.sae.clientName} size="sm" />
+              <span className="rounded-2xl rounded-bl-sm bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
+                <span className="flex gap-1" aria-label={`${d.sae.clientName} écrit`}>
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
+                  ))}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
-        {notice && <p className="mx-4 mb-2 rounded bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
-        {error && (
-          <p role="alert" className="mx-4 mb-2 rounded bg-red-50 px-3 py-2 text-xs text-red-800">
-            {error}
-          </p>
-        )}
-        {d.awaitingReply && !busy && !d.manager && (
-          <button onClick={() => void retry()} className={`${buttonOutline} mx-4 mb-2 self-start px-3 py-1 text-xs`}>
-            <RefreshCw className="h-3.5 w-3.5" /> Relancer {d.sae.clientName}
-          </button>
+        {(notice || error || (d.awaitingReply && !busy && !d.manager)) && (
+          <div className="space-y-2 border-t border-slate-100 px-5 py-3">
+            {notice && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
+            {error && (
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+                {error}
+              </p>
+            )}
+            {d.awaitingReply && !busy && !d.manager && (
+              <button onClick={() => void retry()} className={`${buttonOutline} px-3 py-1 text-xs`}>
+                <RefreshCw className="h-3.5 w-3.5" /> Relancer {d.sae.clientName}
+              </button>
+            )}
+          </div>
         )}
         {d.canWrite ? (
-          <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-3">
+          <form onSubmit={send} className="flex items-end gap-2 border-t border-slate-200 bg-white p-3">
             <label htmlFor="sae-message" className="sr-only">
               Message
             </label>
@@ -208,44 +257,55 @@ function Chat({ d, path, onChange }: { d: Data; path: string; onChange: () => Pr
               }}
               rows={2}
               maxLength={4000}
-              placeholder={d.manager ? 'Intervenir auprès de l’équipe (le client ne répond pas aux enseignants)' : `Écrire à ${d.sae.clientName}… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)`}
-              className={`${inputClass} flex-1 resize-none`}
+              placeholder={d.manager ? 'Intervenir auprès de l’équipe (le client ne répond pas aux enseignants)' : `Écrire à ${d.sae.clientName}…`}
+              className="flex-1 resize-none rounded-xl border border-slate-300 bg-page px-4 py-2.5 text-sm focus:border-brand focus:bg-white focus:outline-none"
             />
-            <button type="submit" disabled={busy || !text.trim()} className={`${buttonPrimary} self-end`} aria-label="Envoyer">
+            <button type="submit" disabled={busy || !text.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-hover disabled:opacity-40" aria-label="Envoyer">
               <Send className="h-4 w-4" />
             </button>
           </form>
         ) : (
-          <p className="border-t border-slate-200 p-3 text-xs text-muted">
+          <p className="border-t border-slate-200 bg-white p-4 text-center text-xs text-muted">
             {d.sae.phase === 'upcoming' ? 'La messagerie ouvrira au début de la SAE.' : 'La SAE est terminée : la conversation est en lecture seule.'}
           </p>
         )}
+        {d.canWrite && !d.manager && <p className="bg-white px-4 pb-2 text-[11px] text-muted">Entrée pour envoyer · Maj + Entrée pour aller à la ligne · le client ne donne jamais de code</p>}
       </section>
 
       <aside className="space-y-4">
         <NextMilestone d={d} />
-        {d.manager && (
+        {d.manager ? (
           <>
             <Card>
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-                <Brain className="h-4 w-4" aria-hidden="true" /> Ce que le client retient
+                <Brain className="h-4 w-4 text-brand" aria-hidden="true" /> Ce que le client retient
               </h3>
               <p className="mt-2 whitespace-pre-line text-xs text-muted">{d.team.memory || 'Rien encore : la mémoire se met à jour au fil des échanges.'}</p>
             </Card>
             <Card>
               <h3 className="text-sm font-semibold">Scénario</h3>
-              <ol className="mt-2 space-y-1.5 text-xs">
+              <ol className="mt-3 space-y-2 text-xs">
                 {d.sae.events?.map((e) => (
-                  <li key={e.id} className="flex gap-1.5">
-                    {e.arrived ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-700" aria-label="Arrivé" /> : <Clock className="h-3.5 w-3.5 shrink-0 text-muted" aria-label="À venir" />}
+                  <li key={e.id} className="flex gap-2">
+                    {e.arrived ? <CheckCircle2 className="h-4 w-4 shrink-0 text-green-700" aria-label="Arrivé" /> : <Clock className="h-4 w-4 shrink-0 text-muted" aria-label="À venir" />}
                     <span>
-                      {e.title} <span className="text-muted">· {formatDateTime(e.at)}</span>
+                      <span className="font-medium">{e.title}</span>
+                      <span className="block text-muted">{formatDateTime(e.at)}</span>
                     </span>
                   </li>
                 ))}
               </ol>
             </Card>
           </>
+        ) : (
+          <Card>
+            <h3 className="text-sm font-semibold">Bien échanger avec le client</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted">
+              <li>Posez des questions sur ses besoins, ses utilisateurs, ses contraintes.</li>
+              <li>Faites-lui valider vos choix avant de les coder.</li>
+              <li>Il peut changer d’avis : surveillez ses messages.</li>
+            </ul>
+          </Card>
         )}
       </aside>
     </div>
@@ -253,16 +313,18 @@ function Chat({ d, path, onChange }: { d: Data; path: string; onChange: () => Pr
 }
 
 function Bubble({ m }: { m: Message }) {
+  const isNew = m.isNew && <span className="rounded-full bg-brand px-2 text-[10px] font-bold uppercase text-white">Nouveau</span>;
   if (m.event) {
-    const Icon = m.event.kind === 'INCIDENT' ? AlertTriangle : Megaphone;
+    const incident = m.event.kind === 'INCIDENT';
+    const Icon = incident ? AlertTriangle : Megaphone;
     return (
-      <div className={`rounded-lg border-l-4 p-3 ${m.event.kind === 'INCIDENT' ? 'border-red-500 bg-red-50' : 'border-brand bg-brand-light'}`}>
-        <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {eventKindLabel[m.event.kind]} · {m.event.title}
-          <span className="font-normal text-muted">· {m.name}, {formatWhen(m.createdAt)}</span>
-          {m.isNew && <span className="rounded-full bg-brand px-2 text-[10px] font-bold uppercase text-white">Nouveau</span>}
+      <div className={`mx-auto max-w-[90%] rounded-xl border p-4 ${incident ? 'border-red-200 bg-red-50' : 'border-brand/30 bg-brand-light'}`}>
+        <p className={`flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wide ${incident ? 'text-red-700' : 'text-brand-ink'}`}>
+          <Icon className="h-4 w-4" aria-hidden="true" /> {eventKindLabel[m.event.kind]} · {m.event.title}
+          <span className="font-normal normal-case tracking-normal text-muted">· {timeOf(m.createdAt)}</span>
+          {isNew}
         </p>
-        <div className="mt-1 text-sm">
+        <div className="mt-1.5 text-sm">
           <Markdown text={m.body} />
         </div>
       </div>
@@ -270,16 +332,28 @@ function Bubble({ m }: { m: Message }) {
   }
   const client = m.author === 'CLIENT';
   const teacher = m.author === 'TEACHER';
+  if (client) {
+    return (
+      <div className="flex items-end gap-2">
+        <ClientAvatar name={m.name} size="sm" />
+        <div className="max-w-[80%] rounded-2xl rounded-bl-sm bg-white px-4 py-2.5 shadow-sm ring-1 ring-slate-200">
+          <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+            {m.name} · {timeOf(m.createdAt)} {isNew}
+          </p>
+          <Markdown text={m.body} />
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className={`flex ${client ? 'justify-start' : 'justify-end'}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${client ? 'rounded-bl-sm bg-panel' : teacher ? 'rounded-br-sm border border-brand bg-white' : m.mine ? 'rounded-br-sm bg-navy text-white' : 'rounded-br-sm bg-slate-200'}`}>
-        <p className={`flex items-center gap-1 text-[11px] font-semibold ${m.mine && !teacher ? 'text-slate-300' : 'text-muted'}`}>
+    <div className="flex justify-end">
+      <div className={`max-w-[80%] rounded-2xl rounded-br-sm px-4 py-2.5 ${teacher ? 'border border-brand bg-white' : m.mine ? 'bg-navy text-white' : 'bg-navy-light text-white'}`}>
+        <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${teacher ? 'text-brand-ink' : 'text-slate-300'}`}>
           {teacher && <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />}
           {m.mine ? 'Moi' : m.name}
-          {teacher && ' (enseignant)'} · {formatWhen(m.createdAt)}
-          {m.isNew && <span className="rounded-full bg-brand px-2 text-[10px] font-bold uppercase text-white">Nouveau</span>}
+          {teacher && ' · enseignant'} · {timeOf(m.createdAt)} {isNew}
         </p>
-        {client ? <Markdown text={m.body} /> : <p className="whitespace-pre-wrap text-sm">{m.body}</p>}
+        <p className="whitespace-pre-wrap text-sm">{m.body}</p>
       </div>
     </div>
   );
@@ -289,15 +363,14 @@ function NextMilestone({ d }: { d: Data }) {
   const next = d.sae.milestones.find((m) => !m.passed);
   if (!next) return null;
   return (
-    <Card>
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-        <Flag className="h-4 w-4 text-brand" aria-hidden="true" /> Prochain jalon
-      </h3>
-      <p className="mt-1 text-sm font-medium">{next.title}</p>
-      <p className="text-xs text-muted">
-        {formatDateTime(next.dueAt)} · {countdown(next.dueAt)}
+    <div className="rounded-2xl bg-gradient-to-br from-brand to-amber-600 p-5 text-white shadow-sm">
+      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/85">
+        <Flag className="h-4 w-4" aria-hidden="true" /> Prochain jalon
       </p>
-    </Card>
+      <p className="mt-2 text-lg font-bold leading-snug">{next.title}</p>
+      <p className="mt-1 text-2xl font-bold">{countdown(next.dueAt)}</p>
+      <p className="text-xs text-white/85">{formatDateTime(next.dueAt)}</p>
+    </div>
   );
 }
 

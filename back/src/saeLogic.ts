@@ -199,21 +199,17 @@ export function toTurns(messages: { author: 'STUDENT' | 'CLIENT' | 'TEACHER'; bo
 
 const DAY = 86_400_000;
 
-/** Alertes de suivi d'une équipe pour l'enseignant. */
-export function teamAlerts(
-  t: { phase: Phase; startsAt: Date; lastStudentAt: Date | null; memberCount: number; nextMilestone: { title: string; dueAt: Date } | null },
-  now: Date,
-): string[] {
+/** Alertes de suivi d'une équipe pour l'enseignant (le jalon proche, commun à toutes, est affiché une fois pour la SAE). */
+export function teamAlerts(t: { phase: Phase; startsAt: Date; lastStudentAt: Date | null; memberCount: number }, now: Date): string[] {
   if (t.phase !== 'running') return [];
   const alerts: string[] = [];
-  if (t.memberCount === 0) alerts.push('Aucun membre dans l’équipe');
+  if (t.memberCount === 0) alerts.push('Aucun membre');
   if (!t.lastStudentAt) {
-    if (now.getTime() - t.startsAt.getTime() > 3 * DAY) alerts.push('Aucun message au client depuis le début');
+    if (now.getTime() - t.startsAt.getTime() > 3 * DAY) alerts.push('Aucun message au client');
   } else {
     const days = Math.floor((now.getTime() - t.lastStudentAt.getTime()) / DAY);
-    if (days >= 5) alerts.push(`Équipe inactive depuis ${days} jours`);
+    if (days >= 5) alerts.push(`Inactive depuis ${days} jours`);
   }
-  if (t.nextMilestone && t.nextMilestone.dueAt.getTime() - now.getTime() < 2 * DAY) alerts.push(`Jalon « ${t.nextMilestone.title} » dans moins de 48 h`);
   return alerts;
 }
 
