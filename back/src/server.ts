@@ -10,6 +10,9 @@ const app = express();
 app.use('/api/arena/generate', requireAuth('TEACHER', 'ADMIN'), express.json({ limit: '6mb' }));
 // Dépôt d'un cours : le PDF arrive brut (30 Mo au plus), lu lui aussi seulement après l'identification de l'enseignant.
 app.use('/api/courses/upload', requireAuth('TEACHER', 'ADMIN'), express.raw({ type: 'application/pdf', limit: '30mb' }));
+// Assistant : la question peut porter des fichiers joints (images, PDF, code, en base64) ; lus après l'identification.
+// Le navigateur limite les fichiers à 15 Mo par message, soit environ 20 Mo une fois en base64.
+app.use('/api/chat', requireAuth(), express.json({ limit: '24mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));

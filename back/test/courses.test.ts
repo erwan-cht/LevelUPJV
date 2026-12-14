@@ -32,7 +32,7 @@ fs.writeFileSync(
 fs.writeFileSync(path.join(dir, 'sql.pdf'), '%PDF-1.4');
 fs.writeFileSync(path.join(dir, 'sans-pdf.json'), JSON.stringify({ id: 'sans-pdf', title: 'x', author: 'y', pages: ['a'] }));
 fs.writeFileSync(path.join(dir, 'casse.json'), '{pas du json');
-const { courses, setCourses, readCourseDir, getCourse, courseFor, courseContext, outline, sanitizeCitations, searchCourses, slugify, bestPage } = await import(
+const { courses, setCourses, readCourseDir, getCourse, courseFor, courseContext, outline, sanitizeCitations, searchCourses, slugify, bestPage, pickCourse } = await import(
   '../src/courses.js'
 );
 
@@ -134,4 +134,24 @@ test('page du cours la plus proche d’un énoncé', () => {
   // Rien en commun : première page.
   assert.equal(bestPage(sql, 'zzz qqq'), 1);
   assert.equal(bestPage(sql, ''), 1);
+});
+
+test('choix automatique du cours le plus proche d’une question', () => {
+  const sql = getCourse('sql')!;
+  const net = {
+    id: 'reseau',
+    title: 'Réseaux',
+    author: 'C. Test',
+    subject: 'NETWORKS_SYSTEMS' as const,
+    pages: ['1. Adressage IP\nUne adresse IPv4 a 32 bits, un masque de sous-réseau', '2. Routage\nUne table de routage associe un réseau à une passerelle', '3. Le modèle OSI\nSept couches'],
+  };
+  const list = [sql, net];
+  assert.equal(pickCourse(list, 'Comment calculer un masque de sous-réseau pour une adresse IP ?')?.id, 'reseau');
+  assert.equal(pickCourse(list, 'Je ne comprends pas GROUP BY avec HAVING')?.id, 'sql');
+  assert.equal(pickCourse(list, 'Explique-moi la table de routage')?.id, 'reseau');
+  // Le titre du cours aide : « réseaux » sans autre mot technique.
+  assert.equal(pickCourse(list, 'Une question sur le cours de réseaux')?.id, 'reseau');
+  // Rien en commun : aucun cours.
+  assert.equal(pickCourse(list, 'bonjour, ça va ?'), null);
+  assert.equal(pickCourse([], 'GROUP BY'), null);
 });

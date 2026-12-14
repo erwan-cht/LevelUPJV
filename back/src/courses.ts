@@ -140,9 +140,15 @@ const isPlan = (title: string) => /^(plan|sommaire|table des mati)/.test(fold(ti
  * À égalité, la première ; sans rien en commun, la page 1.
  */
 export function bestPage(c: Course, text: string, focus = ''): number {
+  return pageScores(c, text, focus).best;
+}
+
+/** Score de chaque page d'un cours pour un texte (voir bestPage) : la meilleure page et les scores, page 1 en tête. */
+function pageScores(c: Course, text: string, focus = ''): { best: number; scores: number[] } {
   const key = keywords(focus, true);
   const wanted = new Set([...keywords(text, true), ...key]);
-  if (wanted.size === 0) return 1;
+  const scores = c.pages.map(() => 0);
+  if (wanted.size === 0) return { best: 1, scores };
   let best = 1;
   let bestScore = 0;
   c.pages.forEach((page, i) => {
@@ -155,11 +161,32 @@ export function bestPage(c: Course, text: string, focus = ''): number {
       const weight = key.has(w) ? 8 : SQL_NOTIONS.has(w) ? 4 : 1;
       score += title.has(w) ? weight * 2.5 : body.has(w) ? weight : 0;
     }
+    scores[i] = score;
     if (score > bestScore) {
       bestScore = score;
       best = i + 1;
     }
   });
+  return { best, scores };
+}
+
+/**
+ * Cours le plus pertinent pour une question, parmi `list` : celui dont les trois meilleures pages partagent le plus de mots
+ * significatifs avec elle (un mot du titre du cours compte en plus). null : la question ne touche aucun cours.
+ */
+export function pickCourse(list: Course[], question: string): Course | null {
+  const wanted = keywords(question, true);
+  let best: Course | null = null;
+  let bestScore = 0;
+  for (const c of list) {
+    const top = pageScores(c, question).scores.sort((a, b) => b - a).slice(0, 3);
+    const titleWords = keywords(c.title);
+    const score = top.reduce((n, x) => n + x, 0) + [...wanted].filter((w) => titleWords.has(w)).length * 5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
   return best;
 }
 
