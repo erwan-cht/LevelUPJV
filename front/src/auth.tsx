@@ -21,13 +21,17 @@ export const forgetNext = () => {
     /* rien à faire */
   }
 };
+/** Accueils des espaces : y être renvoyé n'est pas une page « demandée » (on passe alors par le choix de l'espace). */
+const HOMES = new Set(['/', '/enseignant', '/enseignant/', '/admin', '/admin/', '/sae', '/sae/', '/espace']);
+
 /**
  * Où aller après la connexion : la page demandée (adresses internes seulement ; pour un enseignant, une page de son espace),
- * sinon l'accueil du rôle.
+ * sinon la page de choix de l'espace (LevelUPJV ou SAE) ; l'administrateur va dans son espace.
  */
 export const landingFor = (role: Role) => {
   try {
-    const next = sessionStorage.getItem(NEXT_KEY);
+    const raw = sessionStorage.getItem(NEXT_KEY);
+    const next = raw && !HOMES.has(raw) ? raw : null;
     if (role === 'etudiant' && next && next.startsWith('/') && !next.startsWith('//')) return next;
     if (role === 'enseignant' && next && (next.startsWith('/enseignant/') || next.startsWith('/sae'))) return next;
   } catch {
