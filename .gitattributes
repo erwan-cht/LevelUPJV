@@ -1,0 +1,4 @@
+# Fichiers copiés tels quels sur les serveurs Linux : fins de ligne LF même sous Windows.
+*.sh text eol=lf
+hosting/** text eol=lf
+deploy/** text eol=lf
