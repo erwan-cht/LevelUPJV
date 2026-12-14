@@ -1,5 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AdminLayout, StudentLayout, TeacherLayout } from './components/layout/Layouts';
+import { AdminLayout, SaeLayout, StudentLayout, TeacherLayout } from './components/layout/Layouts';
+import Espace from './pages/Espace';
+import SaeAccueil from './pages/sae/SaeAccueil';
+import SaeEdition from './pages/sae/SaeEdition';
+import SaeEquipe from './pages/sae/SaeEquipe';
+import SaeSuivi from './pages/sae/SaeSuivi';
 import Comptes from './pages/admin/Comptes';
 import Contenus from './pages/admin/Contenus';
 import Promotions from './pages/admin/Promotions';
@@ -49,6 +54,7 @@ export default function App() {
       <Route path="/connexion" element={<Connexion />} />
       <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
       {/* Examen surveillé : page à part, sans le menu du site */}
+      <Route path="/espace" element={<Espace />} />
       <Route path="/examen" element={<ExamenCode />} />
       <Route path="/examen/:code" element={<Examen />} />
 
@@ -96,6 +102,14 @@ export default function App() {
         <Route path="aide" element={<Aide />} />
         <Route path="parametres" element={<Parametres />} />
         <Route path="parametres/mot-de-passe" element={<MotDePasse />} />
+      </Route>
+
+      <Route path="sae" element={<SaeLayout />}>
+        <Route index element={<SaeAccueil />} />
+        <Route path="nouvelle" element={<SaeEdition />} />
+        <Route path="equipe/:id" element={<SaeEquipe />} />
+        <Route path=":id" element={<SaeSuivi />} />
+        <Route path=":id/modifier" element={<SaeEdition />} />
       </Route>
 
       <Route path="admin" element={<AdminLayout />}>

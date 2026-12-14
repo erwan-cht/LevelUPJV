@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Bot, CalendarDays, ChevronDown, KeyRound, Target, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Bot, CalendarDays, ChevronDown, KeyRound, Target, Code2, Network, Shirt, LogOut, Menu, Radio, Settings, Swords, User, X, Zap, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import SoundToggle from '../fx/SoundToggle';
@@ -132,9 +132,11 @@ interface HeaderProps {
   characterPath?: string;
   /** Élément affiché avant le compteur (par exemple la cloche de notifications). */
   extra?: React.ReactNode;
+  /** Page de choix de l'espace (LevelUPJV ou SAE). */
+  switchPath?: string;
 }
 
-export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, avatar, characterPath, extra }: HeaderProps) {
+export default function Header({ links, chip, badge, home = '/', profilePath, settingsPath, avatarUrl, avatar, characterPath, extra, switchPath }: HeaderProps) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const { logout } = useAuth();
@@ -201,6 +203,11 @@ export default function Header({ links, chip, badge, home = '/', profilePath, se
               {settingsPath && (
                 <Link to={settingsPath} onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
                   <Settings className="h-4 w-4" /> Paramètres
+                </Link>
+              )}
+              {switchPath && (
+                <Link to={switchPath} onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
+                  <ArrowLeftRight className="h-4 w-4" /> Changer d’espace
                 </Link>
               )}
               <button onClick={out} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-red-600 hover:bg-slate-50">

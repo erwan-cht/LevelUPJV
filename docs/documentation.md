@@ -412,6 +412,30 @@ Le forum (`/forum` pour les étudiants, `/enseignant/forum` et `/admin/forum`) s
 | `POST /api/forum/threads/:id/vote` · `POST /api/forum/posts/:id/vote` · `POST /api/forum/threads/:id/follow` | Bascules : vote, suivi |
 | `POST /api/forum/report` · `GET /api/forum/reports` · `POST /api/forum/reports/:id/resolve` | Signaler · enseignant : signalements en attente, traitement (`hide` ou `dismiss`) |
 
+## 6 undecies. Espace SAE : simulateur de projet avec un client IA
+
+Après la connexion, étudiants et enseignants arrivent sur `/espace` et choisissent **LevelUPJV** (apprendre) ou l'**espace SAE** (`/sae`). Une page demandée avant la connexion (lien d'arène, d'équipe…) reste prioritaire. On change d'espace depuis le menu du compte (« Changer d'espace »). L'administrateur va directement dans son espace.
+
+- **Enseignant** (`/sae`, `/sae/nouvelle`, `/sae/:id`, `/sae/:id/modifier`) :
+  - crée une SAE pour des groupes d'une promo où il a un groupe : sujet en Markdown (montré aux étudiants), nom et fiche secrète du client pour l'IA, dates, taille des équipes, jalons, grille d'évaluation ;
+  - écrit le **scénario minuté** : chaque événement (changement d'exigence, incident, message) a une date, un message du client et une consigne cachée que l'IA applique à partir de cette date. Il arrive au même moment pour toutes les équipes : les notes restent comparables ;
+  - forme les équipes automatiquement (groupe par groupe, ordre alphabétique, effectifs à un près), puis déplace les étudiants ; publie, dépublie ou archive ;
+  - suit chaque équipe : nombre de messages, dernière activité, **alertes** (aucun message 3 jours après le début, inactive depuis 5 jours, jalon dans moins de 48 h, équipe vide) ; lit la conversation et ce que le client a retenu, intervient, note sur la grille.
+- **Étudiant** (`/sae`, `/sae/equipe/:id`) : ses équipes, le prochain jalon, les nouveaux messages ; dans l'équipe, la messagerie avec le client, le sujet, les jalons et la grille, les membres, et la note une fois la SAE terminée et la grille entièrement remplie. Les nouveaux messages du client arrivent aussi dans la cloche.
+- **Client IA** : il reste dans son rôle, ne donne jamais de code, s'appuie sur sa fiche, le sujet, les événements déjà arrivés (jamais ceux à venir), une **mémoire** (décisions, exigences, réponses données) remise à jour par l'IA tous les 8 messages d'étudiants, et les 30 derniers messages. Sans IA disponible, le message de l'étudiant est gardé et un bouton « Relancer » redemande la réponse.
+- **Limites** : 40 messages d'étudiants par équipe et par heure, 80 réponses du client par équipe et par jour. Une SAE dont les équipes ont écrit ne se supprime plus (on l'archive) et ses équipes ne se reforment plus automatiquement.
+- **Alternants** : un sujet différent se fait avec une seconde SAE ciblant leurs groupes. Le calendrier d'alternance, les dépôts git et l'hébergement des sites viendront ensuite.
+- **Fichiers** : `back/src/saeLogic.ts` (formulaire, équipes, phase, événements arrivés, consignes et tours de l'IA, alertes, notes ; testé dans `test/saeLogic.test.ts`), `back/src/sae.ts` (routes, distribution des événements, réponses et mémoire du client, notifications). Tables `Sae`, `SaeMilestone`, `SaeEvent`, `SaeTeam`, `SaeTeamMember`, `SaeMessage`. Front : `pages/Espace.tsx`, `pages/sae/` (`SaeAccueil`, `SaeEdition`, `SaeSuivi`, `SaeEquipe`), `components/sae/saeShared.tsx`, `SaeLayout` dans `Layouts.tsx`.
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /api/sae/mine` | Étudiant : ses équipes |
+| `GET /api/sae/teams/:id` · `POST /api/sae/teams/:id/messages` · `POST /api/sae/teams/:id/reply` | Équipe (étudiant membre ou enseignant) · écrire (réponse du client pour un étudiant) · relancer le client |
+| `PATCH /api/sae/teams/:id/grades` | Enseignant : notes par critère et commentaire |
+| `GET` · `POST /api/sae/manage` · `GET` · `PUT` · `DELETE /api/sae/manage/:id` | Enseignant : SAE et promos visables · créer · suivi complet · modifier · supprimer |
+| `POST /api/sae/manage/:id/status` | `DRAFT`, `PUBLISHED` (il faut des équipes) ou `ARCHIVED` |
+| `POST /api/sae/manage/:id/teams` · `…/teams/new` · `…/teams/move` · `DELETE …/teams/:teamId` | Former les équipes (`size`) · équipe vide · déplacer (`userId`, `teamId` ou `null`) · supprimer une équipe vide |
+
 ## 6 quinquies. Personnage (cosmétiques)
 
 Chaque étudiant a un personnage, façon Kahoot : un **skin** (la base), un **chapeau ou casque**, une **tenue** et un **fond** (couleur, puis designs), choisis sur `/personnage` (menu du compte → « Mon personnage »). Il s'affiche dans l'en-tête, sur l'accueil et sur le profil. Une photo de profil, si elle existe, reste affichée tant que l'étudiant ne choisit pas « Afficher mon personnage à la place de ma photo ».

@@ -29,11 +29,12 @@ export const landingFor = (role: Role) => {
   try {
     const next = sessionStorage.getItem(NEXT_KEY);
     if (role === 'etudiant' && next && next.startsWith('/') && !next.startsWith('//')) return next;
-    if (role === 'enseignant' && next && next.startsWith('/enseignant/')) return next;
+    if (role === 'enseignant' && next && (next.startsWith('/enseignant/') || next.startsWith('/sae'))) return next;
   } catch {
     /* ignoré */
   }
-  return homeFor(role);
+  // Étudiants et enseignants choisissent ensuite entre LevelUPJV et l'espace SAE.
+  return role === 'admin' ? homeFor(role) : '/espace';
 };
 
 export const homeFor = (role: Role) => (role === 'enseignant' ? '/enseignant' : role === 'admin' ? '/admin' : '/');

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, Bell, MessagesSquare, Swords, Trophy } from 'lucide-react';
+import { Award, Bell, Briefcase, MessagesSquare, Swords, Trophy } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { formatWhen } from '../format';
 
 interface Notification {
   id: string;
-  kind: 'duel-invite' | 'duel-active' | 'badges' | 'duel-result' | 'forum';
+  kind: 'duel-invite' | 'duel-active' | 'badges' | 'duel-result' | 'forum' | 'sae';
   text: string;
   to: string;
   at: string;
@@ -15,7 +15,7 @@ interface Notification {
   duelId?: number;
 }
 
-const icons = { 'duel-invite': Swords, 'duel-active': Swords, badges: Award, 'duel-result': Trophy, forum: MessagesSquare } as const;
+const icons = { 'duel-invite': Swords, 'duel-active': Swords, badges: Award, 'duel-result': Trophy, forum: MessagesSquare, sae: Briefcase } as const;
 const REFRESH_MS = 20_000;
 
 /** Cloche de l'en-tête : invitations de duel (à accepter ici), duel en cours, succès à réclamer, derniers résultats. */
